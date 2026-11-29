@@ -68,24 +68,17 @@ export async function importM3U() {
   }
 }
 
-export function showNewPlaylistMenu(x, y) {
-  showMenu(x, y, [
-    { header: 'Playlists' },
-    {
-      label: 'Nueva playlist…',
-      icon: 'plus',
-      onSelect: () => promptNewPlaylist().then((playlist) => playlist && navigate('playlist', playlist.name)),
-    },
-    { label: 'Importar .m3u…', icon: 'upload', onSelect: importM3U },
-  ]);
-}
-
 export async function promptNewPlaylist(paths = []) {
   const name = await askText({
     title: 'Nueva playlist',
     label: 'Nombre',
     placeholder: 'Mi playlist',
     confirmText: 'Crear',
+    extraAction: {
+      label: 'Importar .m3u',
+      icon: 'upload',
+      onClick: () => importM3U(),
+    },
   });
   if (name === null) return null;
   try {
@@ -234,12 +227,11 @@ export function openSettings() {
     body.innerHTML = `
       <p class="hint">Sonora busca música (mp3, flac, wav, ogg, opus, m4a y aac) dentro de estas carpetas y de sus subcarpetas.</p>
       <div class="dir-list">${directories || '<div class="empty-inline">Aún no agregaste ninguna carpeta.</div>'}</div>
-      <div class="modal-actions split">
-        <span class="scan-info">${esc(summary)}</span>
+      <p class="scan-info centered">${esc(summary)}</p>
+      <div class="modal-actions center">
         <div class="btn-row">
           <button class="btn primary" data-add ${scanning ? 'disabled' : ''}>${icon('plus', 16)}Agregar carpeta</button>
           <button class="btn" data-rescan ${scanning ? 'disabled' : ''}>${icon('refresh', 16)}Volver a escanear</button>
-          <button class="btn" data-import>${icon('upload', 16)}Importar .m3u</button>
         </div>
       </div>
       <p class="hint small">Un .m3u externo se adapta a las canciones de tu biblioteca: se buscan por ruta y nombre de archivo.</p>
@@ -255,10 +247,6 @@ export function openSettings() {
         report(error);
       }
       return;
-    }
-    if (event.target.closest('[data-import]')) {
-      dialog.close();
-      importM3U();
     }
     if (event.target.closest('[data-add]')) chooseDirectory();
     if (event.target.closest('[data-rescan]')) rescan();

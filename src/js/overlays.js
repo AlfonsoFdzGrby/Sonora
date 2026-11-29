@@ -57,7 +57,7 @@ export function modal({ title, content, wide = false, className = '', onClose })
   return { close, body, el: overlay };
 }
 
-export function askText({ title, label, value = '', placeholder = '', confirmText = 'Aceptar' }) {
+export function askText({ title, label, value = '', placeholder = '', confirmText = 'Aceptar', extraAction = null }) {
   return new Promise((resolve) => {
     const form = document.createElement('form');
     form.innerHTML = `
@@ -66,6 +66,7 @@ export function askText({ title, label, value = '', placeholder = '', confirmTex
         <input type="text" maxlength="80" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
       </label>
       <div class="modal-actions">
+        ${extraAction ? `<button type="button" class="btn ghost extra-action" data-extra>${extraAction.icon ? icon(extraAction.icon, 16) : ''}<span>${esc(extraAction.label)}</span></button>` : ''}
         <button type="button" class="btn ghost" data-cancel>Cancelar</button>
         <button type="submit" class="btn primary">${esc(confirmText)}</button>
       </div>`;
@@ -79,6 +80,12 @@ export function askText({ title, label, value = '', placeholder = '', confirmTex
     };
     const dialog = modal({ title, content: form, onClose: () => finish(null) });
     $('[data-cancel]', form).addEventListener('click', () => finish(null));
+    if (extraAction) {
+      $('[data-extra]', form).addEventListener('click', () => {
+        finish(null);
+        extraAction.onClick?.();
+      });
+    }
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const text = input.value.trim();
