@@ -3,11 +3,11 @@ import * as store from './store.js';
 import { player, togglePlay, next, prev, seek, setVolume, toggleMute } from './player.js';
 import { buildView } from './views.js';
 import { initPlayerBar, initNowPanel, initSidebar } from './panels.js';
-import { openSettings } from './actions.js';
+import { openSettings, openPreferences } from './actions.js';
 import { toast } from './overlays.js';
 import { $, debounce, on } from './util.js';
 import { mountIcons, icon } from './visual.js';
-import { currentTheme, initTheme, toggleTheme } from './theme.js';
+import { currentTheme, initPalette, initTheme, toggleTheme } from './theme.js';
 import { initEq } from './eq.js';
 import { initSelection } from './selection.js';
 
@@ -86,6 +86,7 @@ searchInput.addEventListener('keydown', (event) => {
 $('#back').addEventListener('click', store.goBack);
 document.addEventListener('click', (event) => {
   if (event.target.closest('[data-act="open-settings"]')) openSettings();
+  if (event.target.closest('[data-act="open-preferences"]')) openPreferences();
 });
 
 // Botones laterales del ratón: 3 = atrás, 4 = adelante.
@@ -212,6 +213,7 @@ const drawTheme = () => {
 themeButton.addEventListener('click', toggleTheme);
 on('theme', drawTheme);
 initTheme();
+initPalette();
 drawTheme();
 initEq(document.getElementById('audio'));
 

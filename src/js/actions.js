@@ -16,6 +16,7 @@ import {
 import { askText, confirmDialog, modal, showMenu, toast } from './overlays.js';
 import { esc, on, plural } from './util.js';
 import { icon } from './visual.js';
+import { PALETTES, currentPalette, setPalette } from './theme.js';
 
 const report = (error) => toast(String(error?.message ?? error), 'error');
 
@@ -267,5 +268,70 @@ export function openSettings() {
     unsubscribe.push(on(name, draw));
   }
   draw();
+  return dialog;
+}
+
+export function openPreferences() {
+  const body = document.createElement('div');
+  let off = () => {};
+  const dialog = modal({ title: 'Configuración', content: body, wide: true, onClose: () => off() });
+
+  const cards = PALETTES.map(
+    ({ id, label }) => `
+      <button class="palette-card" role="radio" data-palette-id="${id}" aria-label="${esc(label)}">
+        <span class="pc-preview" data-palette="${id}" aria-hidden="true">
+          <span class="pc-side"></span>
+          <span class="pc-main">
+            <span class="pc-bar"></span>
+            <span class="pc-line"></span>
+            <span class="pc-line short"></span>
+          </span>
+        </span>
+        <span class="pc-name">${esc(label)}<span class="pc-check">${icon('check', 11)}</span></span>
+      </button>`,
+  ).join('');
+
+  body.innerHTML = `
+    <section class="settings-section">
+      <div class="settings-head"><h3>Apariencia</h3></div>
+      <p class="settings-title">Paleta de colores</p>
+      <p class="hint">Elige los colores de Sonora. La paleta se aplica tanto al tema claro como al oscuro.</p>
+      <div class="palette-grid" role="radiogroup" aria-label="Paleta de colores">${cards}</div>
+    </section>`;
+
+  const buttons = [...body.querySelectorAll('.palette-card')];
+  const mark = () => {
+    const active = currentPalette();
+    for (const button of buttons) {
+      const on = button.dataset.paletteId === active;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-checked', String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+  };
+
+  const choose = (button) => {
+    setPalette(button.dataset.paletteId);
+    mark();
+  };
+
+  body.addEventListener('click', (event) => {
+    const button = event.target.closest('.palette-card');
+    if (button) choose(button);
+  });
+
+  body.addEventListener('keydown', (event) => {
+    const at = buttons.indexOf(document.activeElement);
+    if (at < 0) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const target = buttons[(at + step + buttons.length) % buttons.length];
+    target.focus();
+    choose(target);
+  });
+
+  off = on('palette', mark);
+  mark();
   return dialog;
 }
