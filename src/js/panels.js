@@ -33,7 +33,7 @@ export function initPlayerBar() {
     </div>
     <div class="pb-right">
       <button class="icon-btn" id="b-mute" title="Silenciar" aria-label="Silenciar"></button>
-      <input type="range" class="range vol" id="volume" min="0" max="100" value="80" aria-label="Volumen" title="Volumen (también con la rueda del ratón)">
+      <input type="range" class="range vol" id="volume" min="0" max="100" value="80" aria-label="Volumen" title="Volumen">
       <button class="icon-btn" id="b-eq" title="Ecualizador" aria-label="Ecualizador">${icon('sliders', 18)}</button>
       <button class="icon-btn toggle" id="b-panel" title="Mostrar u ocultar panel" aria-label="Mostrar u ocultar panel">${icon('panel', 18)}</button>
     </div>`;
