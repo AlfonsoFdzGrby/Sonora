@@ -1,5 +1,5 @@
 import { askText, confirmDialog, modal } from './overlays.js';
-import { $, esc } from './util.js';
+import { $, esc, on } from './util.js';
 import { icon } from './visual.js';
 import * as eq from './eq.js';
 
@@ -98,13 +98,59 @@ const nodesMarkup = eq.BANDS.map((band) => `
     <circle class="eq-point" r="7" tabindex="0" role="slider" aria-label="${esc(band.label)}" aria-valuemin="${eq.GAIN_MIN}" aria-valuemax="${eq.GAIN_MAX}"/>
   </g>`).join('');
 
-const bandCardsMarkup = eq.BANDS.map((band) => `
-  <div class="eq-band" data-card="${band.id}">
-    <span class="eq-band-name">${esc(band.label)}</span>
-    <strong class="eq-band-gain" data-gain></strong>
-    <div class="eq-meter"><i></i></div>
-    <div class="eq-band-meta"><span data-freq></span><span data-extra></span></div>
-  </div>`).join('');
+const signed = (value, digits = 0) => {
+  const fixed = Number(value).toFixed(digits);
+  return Number(fixed) > 0 ? `+${fixed}` : Number(fixed) === 0 ? Number(0).toFixed(digits) : fixed;
+};
+
+// Deslizadores con botones de paso (−/+) y reinicio, usados en Audio.
+const SLIDERS = {
+  pan: {
+    min: -1,
+    max: 1,
+    step: eq.PAN_STEP,
+    initial: 0,
+    label: 'Panning',
+    ends: ['L', 'Centro', 'R'],
+    get: eq.getPan,
+    set: eq.setPan,
+    text: (value) => (Math.abs(value) < 0.001 ? 'Centro' : `${value < 0 ? 'L' : 'R'} ${Math.round(Math.abs(value) * 100)}%`),
+  },
+  semitones: {
+    min: eq.SEMITONE_MIN,
+    max: eq.SEMITONE_MAX,
+    step: 1,
+    initial: 0,
+    label: 'Semitonos',
+    ends: ['−12', '0', '+12'],
+    get: eq.getSemitones,
+    set: eq.setSemitones,
+    text: (value) => `${signed(value)} st`,
+  },
+  fine: {
+    min: -1,
+    max: 1,
+    step: eq.FINE_STEP,
+    initial: 0,
+    label: 'Ajuste fino',
+    ends: ['−1', '0', '+1'],
+    get: eq.getFine,
+    set: eq.setFine,
+    text: (value) => signed(value, 2),
+  },
+};
+
+const sliderMarkup = (key) => {
+  const item = SLIDERS[key];
+  return `
+    <div class="eq-slider" data-slider="${key}">
+      <button class="icon-btn sm eq-step" data-dec title="Disminuir un paso" aria-label="Disminuir ${esc(item.label)} un paso">${icon('minus', 16)}</button>
+      <input type="range" class="range eq-slide eq-bi" min="${item.min}" max="${item.max}" step="${item.step}" aria-label="${esc(item.label)}">
+      <button class="icon-btn sm eq-step" data-inc title="Aumentar un paso" aria-label="Aumentar ${esc(item.label)} un paso">${icon('plus', 16)}</button>
+      <button class="icon-btn sm eq-step eq-reset" data-slider-reset title="Reiniciar" aria-label="Reiniciar ${esc(item.label)}">${icon('refresh', 15)}</button>
+      <div class="eq-scale"><span>${item.ends[0]}</span><span>${item.ends[1]}</span><span>${item.ends[2]}</span></div>
+    </div>`;
+};
 
 const presetChip = (kind, preset) => `<button class="eq-chip" data-preset="${kind}:${esc(preset.name)}">${esc(preset.name)}</button>`;
 
@@ -128,82 +174,121 @@ export function openEqualizer() {
 
   body.className = 'eq-shell';
   body.innerHTML = `
-    <section class="eq-card eq-hero">
-      <span class="eq-hero-ico">${icon('sliders', 20)}</span>
-      <div class="eq-hero-text">
-        <strong>Ecualizador de 5 bandas</strong>
-        <span data-status></span>
-      </div>
-      <label class="eq-switch">
-        <input type="checkbox" id="eq-enabled" aria-label="Activar ecualizador">
-        <span class="eq-switch-track"><span class="eq-switch-thumb"></span></span>
-      </label>
-    </section>
+    <div class="eq-tabs" role="tablist" aria-label="Secciones del ecualizador">
+      <button class="eq-tab active" role="tab" id="eq-tab-eq" aria-controls="eq-panel-eq" aria-selected="true" data-tab="eq">${icon('sliders', 15)}Ecualizador</button>
+      <button class="eq-tab" role="tab" id="eq-tab-audio" aria-controls="eq-panel-audio" aria-selected="false" data-tab="audio">${icon('music', 15)}Audio y tono</button>
+    </div>
 
-    <section class="eq-card eq-chart-card">
-      <div class="eq-stage">
-        <svg class="eq-chart" viewBox="0 0 ${W} ${VH}" role="img" aria-label="Curva de respuesta del ecualizador">
-          <defs>
-            <linearGradient id="eq-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0">
-              <stop offset="0" style="stop-color: var(--accent)"/>
-              <stop offset="1" style="stop-color: var(--accent-2)"/>
-            </linearGradient>
-          </defs>
-          <g class="eq-grid">${gridMarkup}</g>
-          <path class="eq-area"></path>
-          <path class="eq-curve"></path>
-          <g class="eq-points">${nodesMarkup}</g>
-        </svg>
-        <div class="eq-tip" role="status"></div>
-      </div>
-      <button class="btn sm ghost eq-chart-reset" data-reset title="Volver a la curva plana">${icon('refresh', 15)}Restablecer curva</button>
-      <p class="eq-chart-hint">Arrastra los puntos para ajustar frecuencia y ganancia. Doble clic para reiniciar una banda.</p>
-    </section>
-
-    <section class="eq-card eq-q-card">
-      <div class="eq-q-head">
-        <div class="eq-q-title">
-          <strong>Ancho de las bandas medias</strong>
-          <span>Factor Q de medios bajos, medios y medios altos</span>
+    <div class="eq-panel" role="tabpanel" id="eq-panel-eq" aria-labelledby="eq-tab-eq" data-panel="eq">
+      <section class="eq-card eq-hero">
+        <span class="eq-hero-ico">${icon('sliders', 20)}</span>
+        <div class="eq-hero-text">
+          <strong>Ecualizador de 5 bandas</strong>
+          <span data-status></span>
         </div>
-        <output class="eq-q-value" data-global-qvalue></output>
-      </div>
-      <div class="eq-q-row">
-        <span>Amplio</span>
-        <input type="range" class="range eq-q" id="eq-global-q" min="0.1" max="10" step="0.1" aria-label="Q de las bandas medias">
-        <span>Estrecho</span>
-      </div>
-    </section>
+        <label class="eq-switch">
+          <input type="checkbox" id="eq-enabled" aria-label="Activar ecualizador">
+          <span class="eq-switch-track"><span class="eq-switch-thumb"></span></span>
+        </label>
+      </section>
 
-    <section class="eq-card eq-mode-card">
-      <div class="eq-mode-head">
-        <div class="eq-mode-title">
-          <strong>Canales de audio</strong>
-          <span>Mezcla la señal estéreo en un solo canal</span>
+      <section class="eq-card eq-chart-card">
+        <div class="eq-stage">
+          <svg class="eq-chart" viewBox="0 0 ${W} ${VH}" role="img" aria-label="Curva de respuesta del ecualizador">
+            <defs>
+              <linearGradient id="eq-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0">
+                <stop offset="0" style="stop-color: var(--accent)"/>
+                <stop offset="1" style="stop-color: var(--accent-2)"/>
+              </linearGradient>
+            </defs>
+            <g class="eq-grid">${gridMarkup}</g>
+            <path class="eq-area"></path>
+            <path class="eq-curve"></path>
+            <g class="eq-points">${nodesMarkup}</g>
+          </svg>
+          <div class="eq-tip" role="status"></div>
         </div>
-        <output class="eq-q-value" data-mode-value></output>
-      </div>
-      <div class="eq-mode-row" role="group" aria-label="Canales de audio">
-        <button class="eq-chip" data-channel="stereo" aria-pressed="true">Estéreo</button>
-        <button class="eq-chip" data-channel="mono" aria-pressed="false">Mono</button>
-      </div>
-    </section>
-
-    <div class="eq-bands">${bandCardsMarkup}</div>
-
-    <section class="eq-presets">
-      <div class="eq-preset-group">
-        <div class="eq-group-head"><span class="eq-group-label">Incluidos</span></div>
-        <div class="eq-chips">${eq.FACTORY_PRESETS.map((preset) => presetChip('factory', preset)).join('')}</div>
-      </div>
-      <div class="eq-preset-group">
-        <div class="eq-group-head">
-          <span class="eq-group-label">Tus presets</span>
-          <span class="eq-group-note">Se guardan en este equipo</span>
+        <div class="eq-chart-foot">
+          <p class="eq-chart-hint">Arrastra los puntos para ajustar frecuencia y ganancia. Doble clic para reiniciar una banda.</p>
+          <button class="btn sm ghost eq-chart-reset" data-reset title="Volver a la curva plana">${icon('refresh', 15)}Restablecer curva</button>
         </div>
-        <div class="eq-chips" data-user-chips>${userChipsMarkup()}</div>
-      </div>
-    </section>`;
+      </section>
+
+      <section class="eq-card eq-q-card">
+        <div class="eq-q-head">
+          <div class="eq-q-title">
+            <strong>Ancho de las bandas medias</strong>
+            <span data-q-note>Factor Q de medios bajos, medios y medios altos</span>
+          </div>
+          <output class="eq-q-value" data-global-qvalue></output>
+        </div>
+        <div class="eq-q-row">
+          <span>Amplio</span>
+          <input type="range" class="range eq-q" id="eq-global-q" min="0.1" max="10" step="0.1" aria-label="Q de las bandas medias">
+          <span>Estrecho</span>
+        </div>
+      </section>
+
+      <section class="eq-card eq-presets">
+        <div class="eq-preset-group">
+          <div class="eq-group-head"><span class="eq-group-label">Incluidos</span></div>
+          <div class="eq-chips">${eq.FACTORY_PRESETS.map((preset) => presetChip('factory', preset)).join('')}</div>
+        </div>
+        <div class="eq-preset-group">
+          <div class="eq-group-head">
+            <span class="eq-group-label">Tus presets</span>
+            <span class="eq-group-note">Se guardan en este equipo</span>
+          </div>
+          <div class="eq-chips" data-user-chips>${userChipsMarkup()}</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="eq-panel" role="tabpanel" id="eq-panel-audio" aria-labelledby="eq-tab-audio" data-panel="audio" hidden>
+      <section class="eq-card eq-out-card">
+        <div class="eq-row">
+          <div class="eq-row-head">
+            <div class="eq-q-title">
+              <strong>Canales de audio</strong>
+              <span>Mezcla la señal estéreo en un solo canal</span>
+            </div>
+            <output class="eq-q-value" data-mode-value></output>
+          </div>
+          <div class="eq-mode-row" role="group" aria-label="Canales de audio">
+            <button class="eq-chip" data-channel="stereo" aria-pressed="true">Estéreo</button>
+            <button class="eq-chip" data-channel="mono" aria-pressed="false">Mono</button>
+          </div>
+        </div>
+        <div class="eq-row">
+          <div class="eq-row-head">
+            <div class="eq-q-title">
+              <strong>Panning</strong>
+              <span>Reparte la reproducción entre el canal izquierdo (L) y el derecho (R)</span>
+            </div>
+            <output class="eq-q-value" data-value="pan"></output>
+          </div>
+          ${sliderMarkup('pan')}
+        </div>
+      </section>
+
+      <section class="eq-card eq-pitch-card">
+        <div class="eq-row-head">
+          <div class="eq-q-title">
+            <strong>Transposición</strong>
+            <span data-pitch-note>Cambia el tono sin alterar la velocidad de la canción</span>
+          </div>
+          <output class="eq-q-value" data-pitch-total></output>
+        </div>
+        <div class="eq-row">
+          <div class="eq-sub-head"><span>Semitonos</span><output data-value="semitones"></output></div>
+          ${sliderMarkup('semitones')}
+        </div>
+        <div class="eq-row">
+          <div class="eq-sub-head"><span>Ajuste fino</span><output data-value="fine"></output></div>
+          ${sliderMarkup('fine')}
+        </div>
+      </section>
+    </div>`;
 
   const svg = $('.eq-chart', body);
   const curve = $('.eq-curve', body);
@@ -219,8 +304,12 @@ export function openEqualizer() {
     mono: $('[data-channel="mono"]', body),
   };
   const userChips = $('[data-user-chips]', body);
+  const qNote = $('[data-q-note]', body);
+  const qCard = $('.eq-q-card', body);
+  const pitchTotal = $('[data-pitch-total]', body);
+  const pitchNote = $('[data-pitch-note]', body);
+  const pitchCard = $('.eq-pitch-card', body);
   const nodes = new Map(eq.BANDS.map((band) => [band.id, $(`.eq-node[data-band="${band.id}"]`, body)]));
-  const cards = new Map(eq.BANDS.map((band) => [band.id, $(`.eq-band[data-card="${band.id}"]`, body)]));
 
   let dragging = null;
   let hovered = null;
@@ -261,11 +350,11 @@ export function openEqualizer() {
   const syncFocus = () => {
     const id = dragging ?? hovered ?? keyed;
     nodes.forEach((node, key) => node.classList.toggle('hot', key === id));
-    cards.forEach((card, key) => card.classList.toggle('hot', key === id));
     showTip(id);
   };
 
   const paint = () => {
+    const pitchOk = eq.isPitchAvailable();
     const bands = eq.getBands();
     const values = response(bands);
     const path = values
@@ -274,7 +363,7 @@ export function openEqualizer() {
     curve.setAttribute('d', path);
     area.setAttribute('d', `${path} L${W},${H / 2} L0,${H / 2} Z`);
 
-    bands.forEach((band, index) => {
+    bands.forEach((band) => {
       const x = xOf(band.freq);
       const y = yOf(band.gain);
       const node = nodes.get(band.id);
@@ -290,21 +379,37 @@ export function openEqualizer() {
       const point = $('.eq-point', node);
       point.setAttribute('aria-valuenow', band.gain.toFixed(1));
       point.setAttribute('aria-valuetext', `${hzLabel(band.freq)}, ${dbLabel(band.gain)}`);
-
-      const card = cards.get(band.id);
-      $('[data-gain]', card).textContent = dbLabel(band.gain);
-      $('[data-freq]', card).textContent = hzLabel(band.freq);
-      $('[data-extra]', card).textContent = eq.BANDS[index].type === 'peaking' ? `Q ${band.q.toFixed(1)}` : 'Ancho fijo';
-      const fill = $('.eq-meter i', card);
-      const size = (Math.abs(band.gain) / eq.GAIN_MAX) * 50;
-      fill.style.width = `${size}%`;
-      fill.style.left = `${band.gain >= 0 ? 50 : 50 - size}%`;
     });
 
     const q = eq.getGlobalQ();
     qValue.textContent = q.toFixed(1);
     if (document.activeElement !== qSlider) qSlider.value = q;
     qSlider.style.setProperty('--fill', `${((q - 0.1) / 9.9) * 100}%`);
+    const active = eq.isEnabled();
+    qSlider.disabled = !active;
+    qCard.classList.toggle('disabled', !active);
+    qNote.textContent = active ? 'Factor Q de medios bajos, medios y medios altos' : 'Activa el ecualizador para ajustar el ancho';
+
+    for (const [key, item] of Object.entries(SLIDERS)) {
+      const value = item.get();
+      const row = $(`[data-slider="${key}"]`, body);
+      const input = $('.eq-slide', row);
+      const percent = ((value - item.min) / (item.max - item.min)) * 100;
+      if (document.activeElement !== input) input.value = value;
+      input.style.setProperty('--from', `${Math.min(percent, 50)}%`);
+      input.style.setProperty('--to', `${Math.max(percent, 50)}%`);
+      input.disabled = key !== 'pan' && !pitchOk;
+      $('[data-dec]', row).disabled = input.disabled || value <= item.min + 1e-9;
+      $('[data-inc]', row).disabled = input.disabled || value >= item.max - 1e-9;
+      $('[data-slider-reset]', row).disabled = input.disabled || Math.abs(value - item.initial) < 1e-9;
+      $(`[data-value="${key}"]`, body).textContent = item.text(value);
+    }
+    const total = eq.getSemitones() + eq.getFine();
+    pitchTotal.textContent = Math.abs(total) < 0.001 ? 'Original' : `${signed(total, 2)} st`;
+    pitchCard.classList.toggle('disabled', !pitchOk);
+    pitchNote.textContent = pitchOk
+      ? 'Cambia el tono sin alterar la velocidad de la canción'
+      : 'Este WebView no admite AudioWorklet; la transposición no está disponible';
 
     const mono = eq.isMono();
     modeValue.textContent = mono ? 'Mono' : 'Estéreo';
@@ -398,8 +503,8 @@ export function openEqualizer() {
   });
 
   body.addEventListener('pointerover', (event) => {
-    const target = event.target.closest('[data-band], [data-card]');
-    hovered = target ? target.dataset.band ?? target.dataset.card : null;
+    const target = event.target.closest('[data-band]');
+    hovered = target ? target.dataset.band : null;
     syncFocus();
   });
   body.addEventListener('pointerleave', () => {
@@ -414,6 +519,42 @@ export function openEqualizer() {
   body.addEventListener('input', (event) => {
     if (event.target.id === 'eq-global-q') {
       eq.setGlobalQ(Number(event.target.value));
+      paint();
+      return;
+    }
+    const row = event.target.closest('[data-slider]');
+    if (row && event.target.classList.contains('eq-slide')) {
+      SLIDERS[row.dataset.slider].set(Number(event.target.value));
+      paint();
+    }
+  });
+  const stepSlider = (row, direction) => {
+    const item = SLIDERS[row.dataset.slider];
+    const next = Math.round((item.get() + direction * item.step) * 100) / 100;
+    item.set(Math.min(item.max, Math.max(item.min, next)));
+    paint();
+  };
+  body.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-tab]');
+    if (tab) {
+      body.querySelectorAll('[data-tab]').forEach((button) => {
+        const selected = button === tab;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-selected', String(selected));
+      });
+      body.querySelectorAll('[data-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== tab.dataset.tab;
+      });
+      return;
+    }
+    const row = event.target.closest('[data-slider]');
+    const control = event.target.closest('button');
+    if (!row || !control || control.disabled) return;
+    const item = SLIDERS[row.dataset.slider];
+    if (control.hasAttribute('data-dec')) stepSlider(row, -1);
+    else if (control.hasAttribute('data-inc')) stepSlider(row, 1);
+    else if (control.hasAttribute('data-slider-reset')) {
+      item.set(item.initial);
       paint();
     }
   });
@@ -481,6 +622,8 @@ export function openEqualizer() {
     }
   });
 
-  modal({ title: 'Ecualizador', content: body, className: 'eq-modal' });
+  // Si el procesador de tono no puede cargarse, el motor avisa con este evento.
+  const stop = on('eq', paint);
+  modal({ title: 'Ecualizador', content: body, className: 'eq-modal', onClose: stop });
   paint();
 }

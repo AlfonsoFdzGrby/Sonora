@@ -10,6 +10,10 @@ export const BANDS = [
 
 export const GAIN_MIN = -12;
 export const GAIN_MAX = 12;
+export const PAN_STEP = 0.05;
+export const SEMITONE_MIN = -12;
+export const SEMITONE_MAX = 12;
+export const FINE_STEP = 0.05;
 
 const flat = (values = [0, 0, 0, 0, 0]) =>
   BANDS.map((band, index) => ({ id: band.id, freq: band.freq, gain: values[index] ?? 0, q: band.q }));
@@ -49,6 +53,18 @@ let tail = null;
 let splitter = null;
 let monoMix = null;
 let monoRouted = null;
+let pitchIn = null;
+let pitchOut = null;
+let shifter = null;
+let bypassGain = null;
+let shiftGain = null;
+let shifterReady = false;
+let feeding = false;
+let shifted = false;
+let releaseTimer = null;
+let pitchReady = true;
+let stereo = null;
+let panner = null;
 let available = true;
 let enabled = storage.get('eqEnabled', false) === true;
 let mono = storage.get('eqMono', false) === true;
@@ -57,6 +73,10 @@ let presets = (Array.isArray(storage.get('eqPresets', [])) ? storage.get('eqPres
   .filter((preset) => preset && typeof preset.name === 'string')
   .map((preset) => ({ name: preset.name, bands: normalizeBands(preset.bands) }));
 let activePreset = storage.get('eqPreset', '') || '';
+const roundTo = (value, step) => Math.round(value / step) * step;
+let pan = clamp(roundTo(Number(storage.get('eqPan', 0)) || 0, PAN_STEP), -1, 1);
+let semitones = clamp(Math.round(Number(storage.get('eqSemitones', 0)) || 0), SEMITONE_MIN, SEMITONE_MAX);
+let fine = clamp(roundTo(Number(storage.get('eqFine', 0)) || 0, FINE_STEP), -1, 1);
 
 function save() {
   storage.set('eqEnabled', enabled);
@@ -64,17 +84,86 @@ function save() {
   storage.set('eqBands', bands);
   storage.set('eqPresets', presets);
   storage.set('eqPreset', activePreset);
+  storage.set('eqPan', pan);
+  storage.set('eqSemitones', semitones);
+  storage.set('eqFine', fine);
 }
 
+const pitchTotal = () => semitones + fine;
+const pitchActive = () => Math.abs(pitchTotal()) > 0.001;
+const needsContext = () => enabled || mono || pan !== 0 || pitchActive();
+
+// Cadena: fuente → bandas → transposición → (mono) → estéreo → panning → salida.
 function routeAudio() {
-  if (!ctx || !tail || !splitter || monoRouted === mono) return;
+  if (!ctx || !tail || !splitter || !stereo || monoRouted === mono) return;
   if (monoRouted !== null) {
     if (monoRouted) tail.disconnect(splitter);
-    else tail.disconnect(ctx.destination);
+    else tail.disconnect(stereo);
   }
   if (mono) tail.connect(splitter);
-  else tail.connect(ctx.destination);
+  else tail.connect(stereo);
   monoRouted = mono;
+}
+
+// La transposición (Sonic) solo recibe audio cuando hay un cambio de tono. Al
+// activarla, el procesador necesita unos 100 ms para llenar su cola de salida:
+// hasta que avisa de que está listo se sigue oyendo la señal original y luego se
+// hace un cruce de volumen. Al volver al tono original se hace el cruce inverso.
+function routePitch() {
+  if (!ctx || !pitchIn || !shifter || !bypassGain || !shiftGain) return;
+  const want = pitchActive();
+  if (want) {
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
+    if (!feeding) {
+      pitchIn.connect(shifter);
+      feeding = true;
+    }
+  }
+  const useShifter = want && shifterReady;
+  if (useShifter !== shifted) {
+    const now = ctx.currentTime;
+    shiftGain.gain.setTargetAtTime(useShifter ? 1 : 0, now, 0.03);
+    bypassGain.gain.setTargetAtTime(useShifter ? 0 : 1, now, 0.03);
+    shifted = useShifter;
+  }
+  if (!want && feeding && !releaseTimer) {
+    releaseTimer = setTimeout(() => {
+      releaseTimer = null;
+      if (pitchActive() || !feeding) return;
+      try {
+        pitchIn.disconnect(shifter);
+      } catch {
+        // ya estaba desconectado
+      }
+      feeding = false;
+      shifterReady = false;
+    }, 500);
+  }
+}
+
+async function loadShifter(context) {
+  try {
+    if (!context.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet no disponible');
+    await context.audioWorklet.addModule(new URL('./pitch-worklet.js', import.meta.url).href);
+    if (context !== ctx) return;
+    shifter = new AudioWorkletNode(context, 'sonora-pitch', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      channelCount: 2,
+      channelCountMode: 'explicit',
+    });
+    shifter.port.onmessage = () => {
+      shifterReady = true;
+      routePitch();
+    };
+    shifter.connect(shiftGain);
+    apply();
+  } catch {
+    pitchReady = false;
+    emit('eq');
+  }
 }
 
 function resume() {
@@ -100,10 +189,32 @@ function ensureContext() {
       last = node;
       return node;
     });
-    tail = last;
 
-    // La mezcla a mono suma ambos canales en una sola señal. Al enviarla a un
-    // nodo de un canal, el destino la reproduce por igual en los dos altavoces.
+    // Etapa de transposición: la señal original pasa por `bypassGain` y la procesada por `shiftGain`.
+    pitchIn = ctx.createGain();
+    pitchOut = ctx.createGain();
+    bypassGain = ctx.createGain();
+    shiftGain = ctx.createGain();
+    shiftGain.gain.value = 0;
+    last.connect(pitchIn);
+    pitchIn.connect(bypassGain);
+    bypassGain.connect(pitchOut);
+    shiftGain.connect(pitchOut);
+    tail = pitchOut;
+
+    // Fuerza dos canales antes del panning: así el balance L/R se comporta igual
+    // con archivos mono y estéreo y no cambia el volumen con el control centrado.
+    stereo = ctx.createGain();
+    stereo.channelCount = 2;
+    stereo.channelCountMode = 'explicit';
+    stereo.channelInterpretation = 'speakers';
+    panner = ctx.createStereoPanner();
+    stereo.connect(panner);
+    panner.connect(ctx.destination);
+
+    // La mezcla a mono suma ambos canales en una sola señal. Al enviarla a la
+    // etapa estéreo se reproduce por igual en los dos altavoces, y el panning se
+    // aplica después, de modo que sigue funcionando con la conversión a mono.
     splitter = ctx.createChannelSplitter(2);
     monoMix = ctx.createGain();
     monoMix.channelCount = 1;
@@ -111,8 +222,9 @@ function ensureContext() {
     monoMix.gain.value = 0.5;
     splitter.connect(monoMix, 0);
     splitter.connect(monoMix, 1);
-    monoMix.connect(ctx.destination);
+    monoMix.connect(stereo);
     routeAudio();
+    loadShifter(ctx);
 
     document.addEventListener('pointerdown', resume);
     document.addEventListener('keydown', resume);
@@ -128,13 +240,23 @@ function ensureContext() {
     splitter = null;
     monoMix = null;
     monoRouted = null;
+    pitchIn = null;
+    pitchOut = null;
+    shifter = null;
+    bypassGain = null;
+    shiftGain = null;
+    shifterReady = false;
+    feeding = false;
+    shifted = false;
+    stereo = null;
+    panner = null;
     return false;
   }
 }
 
 function apply() {
   save();
-  if (enabled || mono) ensureContext();
+  if (needsContext()) ensureContext();
   if (ctx && nodes.length === BANDS.length) {
     const now = ctx.currentTime;
     BANDS.forEach((band, index) => {
@@ -144,7 +266,10 @@ function apply() {
       node.Q.setTargetAtTime(value.q, now, 0.01);
       node.gain.setTargetAtTime(enabled ? value.gain : 0, now, 0.01);
     });
+    panner?.pan.setTargetAtTime(pan, now, 0.01);
+    shifter?.parameters.get('ratio').setTargetAtTime(2 ** (pitchTotal() / 12), now, 0.01);
     routeAudio();
+    routePitch();
     resume();
   }
   emit('eq');
@@ -152,12 +277,17 @@ function apply() {
 
 export function initEq(audio) {
   audioEl = audio;
+  // Los ajustes guardados (tono, panning, ecualizador) se aplican en cuanto
+  // empieza a sonar algo, sin necesidad de abrir el ecualizador.
+  audio?.addEventListener('play', () => {
+    if (needsContext() && !ctx) apply();
+  });
   return !!audio;
 }
 
 // Se llama al abrir el modal, dentro de un gesto del usuario.
 export function prepare() {
-  if (enabled || mono) {
+  if (needsContext()) {
     ensureContext();
     apply();
   }
@@ -168,6 +298,10 @@ export const supported = () => !!(window.AudioContext || window.webkitAudioConte
 export const isAvailable = () => available;
 export const isEnabled = () => enabled;
 export const isMono = () => mono;
+export const getPan = () => pan;
+export const getSemitones = () => semitones;
+export const getFine = () => fine;
+export const isPitchAvailable = () => available && pitchReady;
 export const getBands = () => bands.map((band) => ({ ...band }));
 export const userPresets = () => presets.map((preset) => ({ ...preset }));
 export const activePresetName = () => activePreset;
@@ -203,6 +337,25 @@ export function setEnabled(value) {
 
 export function setMono(value) {
   mono = value === true;
+  apply();
+}
+
+export function setPan(value) {
+  const parsed = Number(value);
+  pan = Math.round(clamp(roundTo(Number.isFinite(parsed) ? parsed : 0, PAN_STEP), -1, 1) * 100) / 100 + 0;
+  apply();
+}
+
+export function setSemitones(value) {
+  const parsed = Number(value);
+  semitones = clamp(Math.round(Number.isFinite(parsed) ? parsed : 0), SEMITONE_MIN, SEMITONE_MAX) + 0;
+  apply();
+}
+
+export function setFine(value) {
+  const parsed = Number(value);
+  fine = clamp(roundTo(Number.isFinite(parsed) ? parsed : 0, FINE_STEP), -1, 1) + 0;
+  fine = Math.round(fine * 100) / 100;
   apply();
 }
 

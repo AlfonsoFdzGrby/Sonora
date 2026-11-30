@@ -13,7 +13,8 @@ Sonora es un reproductor de música local de escritorio, hecho con **Tauri 2** (
 - Scroll por página: al navegar (barra lateral, álbumes, artistas, atrás/adelante, búsqueda) cada página recupera el punto exacto donde la dejaste.
 - Aleatorio: reordena de verdad la fila y la restaura al desactivarlo.
 - Playlists M3U: crea, renombra, elimina, agrega y quita canciones, e importa archivos `.m3u` y `.m3u8`. Cada playlist es un archivo real. Las páginas de álbum y artista tienen un botón **A playlist** para agregar todo su contenido.
-- Ecualizador de 5 bandas con curva interactiva, ancho (Q) de las bandas medias, conversión estéreo/mono, presets incluidos y presets propios.
+- Ecualizador de 5 bandas con curva interactiva, ancho (Q) de las bandas medias (se habilita al activar el ecualizador), presets incluidos y presets propios.
+- Audio y tono: conversión estéreo/mono, panning entre L y R y transposición sin cambiar la velocidad con el algoritmo Sonic (WSOLA/PICOLA; ±12 semitonos y ajuste fino de ±1 en pasos de 0.05). Cada deslizador tiene botones −/+ y reinicio.
 - Tema claro y oscuro.
 - Configuración: elige la paleta de colores (Morada, Azul, Verde, Roja, Amarillo, Naranja, Gris o Neón). Cada paleta tiene su versión para el tema claro y para el oscuro, y se recuerda al cerrar la aplicación.
 ## Atajos de teclado
@@ -121,7 +122,7 @@ Este proyecto no incluye pruebas automáticas. Para verificar que todo funciona,
 2. **Reproducción:** pulsa **Reproducir** en la vista Canciones. Comprueba pausa, anterior/siguiente, barra de progreso, volumen (con la barra, la rueda del ratón y las flechas `↑`/`↓`) y los atajos de teclado.
 3. **Fila:** abre **Fila** en la barra lateral. Arrastra una canción a otra posición: el cursor pasa a la mano cerrada, una copia de la fila sigue al cursor y una línea marca el destino. Repite en la pestaña **Fila** del panel derecho. Pulsa `Esc` durante el arrastre para cancelarlo.
 4. **Playlists:** abre un álbum o un artista y pulsa **A playlist**. Elige una playlist existente o **Nueva playlist…** y comprueba que las canciones aparecen en ella.
-5. **Ecualizador:** pulsa el botón de ecualizador de la barra del reproductor, actívalo, aplica un preset y arrastra los puntos de la curva mientras suena una canción. El cambio debe oírse. Prueba también **Estéreo / Mono**: el sonido debe pasar a un único canal y volver a estéreo.
+5. **Ecualizador:** pulsa el botón de ecualizador de la barra del reproductor, actívalo, aplica un preset y arrastra los puntos de la curva mientras suena una canción. El cambio debe oírse. En la pestaña **Audio y tono** prueba **Estéreo / Mono**, el **Panning** (el sonido debe desplazarse hacia L o R) y la **Transposición**: el tono debe subir o bajar sin que la canción cambie de velocidad. Los botones −/+ mueven un paso y el de reinicio devuelve el valor original.
 6. **Tema:** alterna entre claro y oscuro con el botón de la barra superior y revisa que ambos se vean bien. Abre **Configuración** (barra lateral) y prueba cada paleta en los dos temas.
 7. **Arrastrar a la fila:** con una canción sonando, arrastra una fila de la lista de Canciones al panel derecho (pestaña **Fila**): debe aparecer la línea de destino y, al soltar, la canción queda en ese hueco sin interrumpir la reproducción. Repite con una tarjeta de **Álbumes** o **Artistas** (se insertan todas sus canciones) y comprueba que al soltar fuera del panel no ocurre nada ni se abre la página.
 8. **Scroll por página:** baja en Canciones, ve a Álbumes, baja un poco y abre un álbum; al volver con la flecha atrás, o desde la barra lateral, cada página debe quedar donde la dejaste.
