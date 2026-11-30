@@ -1,5 +1,6 @@
 import { norm, compare, emit } from './util.js';
 import * as api from './api.js';
+import { t } from './i18n.js';
 
 export const state = {
   tracks: [],
@@ -48,8 +49,8 @@ export function sortTracks(list, key = 'artist', dir = 1) {
 
 function prepare(track) {
   track.coverUrl = track.coverPath ? api.fileUrl(track.coverPath) : null;
-  track.artistName = track.artist || 'Artista desconocido';
-  track.albumName = track.album || 'Álbum desconocido';
+  track.artistName = track.artist || t('store.unknownArtist');
+  track.albumName = track.album || t('store.unknownAlbum');
   track.search = norm(`${track.title} ${track.artist} ${track.album} ${track.albumArtist} ${track.genre}`);
   return track;
 }
@@ -73,7 +74,7 @@ function buildAlbums() {
   for (const album of albums) {
     album.tracks.sort(byDiscTrack);
     const artists = new Set(album.tracks.map((t) => norm(primaryArtist(t.artist))));
-    album.artist = album.albumArtist || (artists.size === 1 ? primaryArtist(album.tracks[0].artistName) : 'Varios artistas');
+    album.artist = album.albumArtist || (artists.size === 1 ? primaryArtist(album.tracks[0].artistName) : t('store.variousArtists'));
     album.year = album.tracks.map((t) => t.year).find(Boolean) ?? null;
     album.coverUrl = album.tracks.find((t) => t.coverUrl)?.coverUrl ?? null;
     album.durationMs = album.tracks.reduce((sum, t) => sum + t.durationMs, 0);
@@ -87,7 +88,7 @@ function buildAlbums() {
 function buildArtists() {
   const groups = new Map();
   for (const track of state.tracks) {
-    const name = primaryArtist(track.artist) || 'Artista desconocido';
+    const name = primaryArtist(track.artist) || t('store.unknownArtist');
     const key = norm(name) || 'unknown';
     let artist = groups.get(key);
     if (!artist) {
@@ -126,6 +127,12 @@ function setTracks(raw) {
   buildAlbums();
   buildArtists();
   emit('library');
+}
+
+// Vuelve a aplicar los textos por defecto (artista/álbum desconocidos, etc.)
+// cuando cambia el idioma, sin necesidad de volver a escanear la biblioteca.
+export function retranslateLibrary() {
+  setTracks(state.tracks);
 }
 
 export function search(query) {
@@ -200,7 +207,7 @@ function missingTrack(path) {
     title: file.replace(/\.[^.]+$/, ''),
     artist: '',
     album: '',
-    artistName: 'Archivo no disponible',
+    artistName: t('store.unavailableFile'),
     albumName: '',
     durationMs: 0,
     coverUrl: null,
@@ -272,7 +279,7 @@ export async function deletePlaylist(name) {
 
 export async function addToPlaylist(name, paths) {
   const playlist = state.playlists.find((p) => p.name === name);
-  if (!playlist) throw new Error('La playlist no existe');
+  if (!playlist) throw new Error(t('store.playlistMissing'));
   const existing = new Set(playlist.paths);
   const fresh = [...new Set(paths)].filter((path) => !existing.has(path));
   if (!fresh.length) return 0;

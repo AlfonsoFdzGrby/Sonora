@@ -530,6 +530,10 @@ input {
   display: grid;
 }
 
+.nav-item > .nav-label {
+  display: block;
+}
+
 .nav-item:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -2753,6 +2757,16 @@ body.reordering.drop-refused * {
 
 @media (max-width: 520px) {
   .palette-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lang-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 520px) {
+  .lang-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

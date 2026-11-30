@@ -8,8 +8,9 @@
 import { playList } from './player.js';
 import { showAddToPlaylist, enqueueTracks } from './actions.js';
 import { state } from './store.js';
-import { emit, on, plural } from './util.js';
+import { emit, on } from './util.js';
 import { icon } from './visual.js';
+import { t, p } from './i18n.js';
 
 // ruta -> canción. Un Map conserva el orden en que se fueron seleccionando.
 const picked = new Map();
@@ -86,10 +87,10 @@ function ensureBar() {
   bar.setAttribute('role', 'toolbar');
   bar.innerHTML = `
     <span class="sb-count"></span>
-    <button class="btn sm" data-bar-play>${icon('play', 15)}Reproducir</button>
-    <button class="btn sm" data-bar-queue>${icon('queue', 15)}A la fila</button>
-    <button class="btn sm primary" data-bar-pl>${icon('plus', 15)}A playlist…</button>
-    <button class="icon-btn sm" data-bar-clear title="Cancelar selección" aria-label="Cancelar selección">${icon('x', 16)}</button>`;
+    <button class="btn sm" data-bar-play>${icon('play', 15)}<span data-i18n="menu.play">Reproducir</span></button>
+    <button class="btn sm" data-bar-queue>${icon('queue', 15)}<span data-i18n="menu.enqueue">A la fila</span></button>
+    <button class="btn sm primary" data-bar-pl>${icon('plus', 15)}<span data-i18n="menu.addPlaylist">A playlist…</span></button>
+    <button class="icon-btn sm" data-bar-clear title="Cancelar selección" data-i18n-title="menu.clearSelection" data-i18n-aria="menu.clearSelection" aria-label="Cancelar selección">${icon('x', 16)}</button>`;
   document.body.append(bar);
 
   bar.addEventListener('click', (event) => {
@@ -124,11 +125,12 @@ function paintBar() {
   const el = ensureBar();
   el.classList.toggle('show', active);
   document.body.style.setProperty('--toast-offset', active ? `${el.offsetHeight + 8}px` : '0px');
-  el.querySelector('.sb-count').textContent = plural(picked.size, 'canción', 'canciones');
+  el.querySelector('.sb-count').textContent = p('count.song', picked.size);
 }
 
 export function initSelection() {
   on('library', syncWithLibrary);
+  on('language', paintBar);
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !picked.size) return;
     const active = document.activeElement;

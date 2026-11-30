@@ -1,5 +1,6 @@
 import { $, esc, on } from './util.js';
 import { icon } from './visual.js';
+import { t } from './i18n.js';
 
 export function toast(message, kind = 'info') {
   const root = $('#toast-root');
@@ -23,7 +24,7 @@ export function modal({ title, content, wide = false, className = '', onClose })
     <div class="modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <header class="modal-head">
         <h2>${esc(title)}</h2>
-        <button class="icon-btn sm" data-close title="Cerrar">${icon('x', 18)}</button>
+        <button class="icon-btn sm" data-close title="${esc(t('common.close'))}">${icon('x', 18)}</button>
       </header>
       <div class="modal-body"></div>
     </div>`;
@@ -57,7 +58,7 @@ export function modal({ title, content, wide = false, className = '', onClose })
   return { close, body, el: overlay };
 }
 
-export function askText({ title, label, value = '', placeholder = '', confirmText = 'Aceptar', extraAction = null }) {
+export function askText({ title, label, value = '', placeholder = '', confirmText = null, extraAction = null }) {
   return new Promise((resolve) => {
     const form = document.createElement('form');
     form.innerHTML = `
@@ -67,8 +68,8 @@ export function askText({ title, label, value = '', placeholder = '', confirmTex
       </label>
       <div class="modal-actions">
         ${extraAction ? `<button type="button" class="btn ghost extra-action" data-extra>${extraAction.icon ? icon(extraAction.icon, 16) : ''}<span>${esc(extraAction.label)}</span></button>` : ''}
-        <button type="button" class="btn ghost" data-cancel>Cancelar</button>
-        <button type="submit" class="btn primary">${esc(confirmText)}</button>
+        <button type="button" class="btn ghost" data-cancel>${esc(t('common.cancel'))}</button>
+        <button type="submit" class="btn primary">${esc(confirmText ?? t('common.accept'))}</button>
       </div>`;
     const input = $('input', form);
     let settled = false;
@@ -98,14 +99,14 @@ export function askText({ title, label, value = '', placeholder = '', confirmTex
   });
 }
 
-export function confirmDialog({ title, message, confirmText = 'Aceptar', danger = false }) {
+export function confirmDialog({ title, message, confirmText = null, danger = false }) {
   return new Promise((resolve) => {
     const box = document.createElement('div');
     box.innerHTML = `
       <p class="confirm-text">${esc(message)}</p>
       <div class="modal-actions">
-        <button type="button" class="btn ghost" data-cancel>Cancelar</button>
-        <button type="button" class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(confirmText)}</button>
+        <button type="button" class="btn ghost" data-cancel>${esc(t('common.cancel'))}</button>
+        <button type="button" class="btn ${danger ? 'danger' : 'primary'}" data-ok>${esc(confirmText ?? t('common.accept'))}</button>
       </div>`;
     let settled = false;
     const finish = (result) => {

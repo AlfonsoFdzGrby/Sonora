@@ -14,9 +14,10 @@ import {
   removeFromPlaylist,
 } from './store.js';
 import { askText, confirmDialog, modal, showMenu, toast } from './overlays.js';
-import { esc, on, plural } from './util.js';
+import { esc, on } from './util.js';
 import { icon } from './visual.js';
 import { PALETTES, currentPalette, setPalette } from './theme.js';
+import { t, p, LANGUAGES, currentLang, setLang } from './i18n.js';
 
 const report = (error) => toast(String(error?.message ?? error), 'error');
 
@@ -31,7 +32,7 @@ export async function chooseDirectory() {
   if (!path) return;
   try {
     await addDirectory(path);
-    toast(`Biblioteca actualizada · ${plural(state.tracks.length, 'canción', 'canciones')}`, 'success');
+    toast(`${t('act.libraryUpdated')} · ${p('count.song', state.tracks.length)}`, 'success');
   } catch (error) {
     report(error);
   }
@@ -40,7 +41,7 @@ export async function chooseDirectory() {
 export async function rescan() {
   try {
     await scan();
-    toast(`Biblioteca actualizada · ${plural(state.tracks.length, 'canción', 'canciones')}`, 'success');
+    toast(`${t('act.libraryUpdated')} · ${p('count.song', state.tracks.length)}`, 'success');
   } catch (error) {
     report(error);
   }
@@ -57,9 +58,9 @@ export async function importM3U() {
   if (!path) return;
   try {
     const result = await importPlaylist(path);
-    const skipped = result.skipped ? ` · ${result.skipped} sin encontrar` : '';
+    const skipped = result.skipped ? ` · ${t('act.notFound', { count: result.skipped })}` : '';
     toast(
-      `«${result.name}» importada · ${plural(result.imported, 'canción', 'canciones')}${skipped}`,
+      t('act.imported', { name: result.name, count: p('count.song', result.imported), skipped }),
       result.imported ? 'success' : 'info',
     );
     navigate('playlist', result.name);
@@ -70,12 +71,12 @@ export async function importM3U() {
 
 export async function promptNewPlaylist(paths = []) {
   const name = await askText({
-    title: 'Nueva playlist',
-    label: 'Nombre',
-    placeholder: 'Mi playlist',
-    confirmText: 'Crear',
+    title: t('act.newPlaylistTitle'),
+    label: t('act.name'),
+    placeholder: t('act.newPlaylistPlaceholder'),
+    confirmText: t('act.create'),
     extraAction: {
-      label: 'Importar .m3u',
+      label: t('act.importM3u'),
       icon: 'upload',
       onClick: () => importM3U(),
     },
@@ -85,8 +86,8 @@ export async function promptNewPlaylist(paths = []) {
     const playlist = await createPlaylist(name, paths);
     toast(
       paths.length
-        ? `Playlist «${playlist.name}» creada con ${plural(paths.length, 'canción', 'canciones')}`
-        : `Playlist «${playlist.name}» creada`,
+        ? t('act.playlistCreatedWith', { name: playlist.name, count: p('count.song', paths.length) })
+        : t('act.playlistCreated', { name: playlist.name }),
       'success',
     );
     return playlist;
@@ -98,15 +99,15 @@ export async function promptNewPlaylist(paths = []) {
 
 export async function promptRename(name) {
   const next = await askText({
-    title: 'Renombrar playlist',
-    label: 'Nuevo nombre',
+    title: t('act.renameTitle'),
+    label: t('act.newName'),
     value: name,
-    confirmText: 'Guardar',
+    confirmText: t('act.save'),
   });
   if (next === null || next === name) return;
   try {
     await renamePlaylist(name, next);
-    toast('Playlist renombrada', 'success');
+    toast(t('act.playlistRenamed'), 'success');
   } catch (error) {
     report(error);
   }
@@ -114,15 +115,15 @@ export async function promptRename(name) {
 
 export async function promptDelete(name) {
   const confirmed = await confirmDialog({
-    title: 'Eliminar playlist',
-    message: `¿Eliminar la playlist «${name}»? Tus canciones no se borrarán, solo la lista.`,
-    confirmText: 'Eliminar',
+    title: t('act.deleteTitle'),
+    message: t('act.deleteMessage', { name }),
+    confirmText: t('act.delete'),
     danger: true,
   });
   if (!confirmed) return;
   try {
     await deletePlaylist(name);
-    toast('Playlist eliminada', 'success');
+    toast(t('act.playlistDeleted'), 'success');
   } catch (error) {
     report(error);
   }
@@ -131,9 +132,9 @@ export async function promptDelete(name) {
 export async function addTracksTo(name, paths) {
   try {
     const added = await addToPlaylist(name, paths);
-    if (!added) toast(`Ya estaba en «${name}»`);
-    else if (added === 1) toast(`Agregada a «${name}»`, 'success');
-    else toast(`${added} canciones agregadas a «${name}»`, 'success');
+    if (!added) toast(t('act.alreadyIn', { name }));
+    else if (added === 1) toast(t('act.addedOne', { name }), 'success');
+    else toast(t('act.addedMany', { name, count: p('count.song', added) }), 'success');
   } catch (error) {
     report(error);
   }
@@ -150,19 +151,19 @@ export async function removeTrackAt(name, index) {
 export function enqueueTracks(tracks) {
   const { added, started } = enqueue(tracks);
   if (started || !added) return;
-  toast(added === 1 ? 'Agregada a la fila' : `${added} canciones agregadas a la fila`, 'success');
+  toast(added === 1 ? t('act.enqueuedOne') : t('act.enqueuedMany', { count: p('count.song', added) }), 'success');
 }
 
 export function insertTracks(tracks, index) {
   const { added, started } = insertAt(tracks, index);
   if (started || !added) return;
-  toast(added === 1 ? 'Agregada a la fila' : `${added} canciones agregadas a la fila`, 'success');
+  toast(added === 1 ? t('act.enqueuedOne') : t('act.enqueuedMany', { count: p('count.song', added) }), 'success');
 }
 
 export function playNextTracks(tracks) {
   const { added, started } = playNext(tracks);
   if (started || !added) return;
-  toast(added === 1 ? 'Se reproducirá a continuación' : `${added} canciones se reproducirán a continuación`, 'success');
+  toast(added === 1 ? t('act.playNextOne') : t('act.playNextMany', { count: p('count.song', added) }), 'success');
 }
 
 export function showAddToPlaylist(x, y, paths, onDone = null) {
@@ -173,7 +174,7 @@ export function showAddToPlaylist(x, y, paths, onDone = null) {
       onDone?.();
     }
   };
-  const items = [{ header: 'Agregar a playlist' }];
+  const items = [{ header: t('act.addToPlaylist') }];
   for (const playlist of state.playlists) {
     items.push({
       label: playlist.name,
@@ -183,7 +184,7 @@ export function showAddToPlaylist(x, y, paths, onDone = null) {
   }
   if (state.playlists.length) items.push({ separator: true });
   items.push({
-    label: 'Nueva playlist…',
+    label: t('act.newPlaylistMenu'),
     icon: 'plus',
     onSelect: () => finish(() => promptNewPlaylist(paths)),
   });
@@ -192,8 +193,8 @@ export function showAddToPlaylist(x, y, paths, onDone = null) {
 
 export function showPlaylistMenu(x, y, name) {
   showMenu(x, y, [
-    { label: 'Renombrar', icon: 'edit', onSelect: () => promptRename(name) },
-    { label: 'Eliminar', icon: 'trash', danger: true, onSelect: () => promptDelete(name) },
+    { label: t('act.renameMenu'), icon: 'edit', onSelect: () => promptRename(name) },
+    { label: t('act.deleteMenu'), icon: 'trash', danger: true, onSelect: () => promptDelete(name) },
   ]);
 }
 
@@ -201,7 +202,7 @@ export function openSettings() {
   const body = document.createElement('div');
   const unsubscribe = [];
   const dialog = modal({
-    title: 'Biblioteca',
+    title: t('settings.libraryTitle'),
     content: body,
     wide: true,
     onClose: () => unsubscribe.forEach((off) => off()),
@@ -214,28 +215,29 @@ export function openSettings() {
         <div class="dir-row">
           <span class="dir-ico">${icon('folder', 18)}</span>
           <span class="dir-path" title="${esc(dir)}">${esc(dir)}</span>
-          <button class="icon-btn sm" data-remove="${esc(dir)}" title="Quitar de la biblioteca">${icon('x', 16)}</button>
+          <button class="icon-btn sm" data-remove="${esc(dir)}" title="${esc(t('settings.removeDir'))}">${icon('x', 16)}</button>
         </div>`,
       )
       .join('');
     const scanning = state.scan.active;
+    const lang = document.documentElement.lang;
     const summary = scanning
       ? state.scan.total
-        ? `Escaneando ${state.scan.done.toLocaleString('es')} de ${state.scan.total.toLocaleString('es')}…`
-        : 'Buscando música…'
-      : `${plural(state.tracks.length, 'canción', 'canciones')} · ${plural(state.albums.length, 'álbum', 'álbumes')} · ${plural(state.artists.length, 'artista', 'artistas')}`;
+        ? t('settings.scanning', { done: state.scan.done.toLocaleString(lang), total: state.scan.total.toLocaleString(lang) })
+        : t('scan.searching')
+      : `${p('count.song', state.tracks.length)} · ${p('count.album', state.albums.length)} · ${p('count.artist', state.artists.length)}`;
     body.innerHTML = `
-      <p class="hint">Sonora busca música (mp3, flac, wav, ogg, opus, m4a y aac) dentro de estas carpetas y de sus subcarpetas.</p>
-      <div class="dir-list">${directories || '<div class="empty-inline">Aún no agregaste ninguna carpeta.</div>'}</div>
+      <p class="hint">${esc(t('settings.libraryHint'))}</p>
+      <div class="dir-list">${directories || `<div class="empty-inline">${esc(t('settings.noDirs'))}</div>`}</div>
       <p class="scan-info centered">${esc(summary)}</p>
       <div class="modal-actions center">
         <div class="btn-row">
-          <button class="btn primary" data-add ${scanning ? 'disabled' : ''}>${icon('plus', 16)}Agregar carpeta</button>
-          <button class="btn" data-rescan ${scanning ? 'disabled' : ''}>${icon('refresh', 16)}Volver a escanear</button>
+          <button class="btn primary" data-add ${scanning ? 'disabled' : ''}>${icon('plus', 16)}${esc(t('settings.addFolder'))}</button>
+          <button class="btn" data-rescan ${scanning ? 'disabled' : ''}>${icon('refresh', 16)}${esc(t('settings.rescan'))}</button>
         </div>
       </div>
-      <p class="hint small">Un .m3u externo se adapta a las canciones de tu biblioteca: se buscan por ruta y nombre de archivo.</p>
-      <p class="hint small">Las playlists se guardan como archivos .m3u en:<br><code>${esc(state.playlistsDir)}</code></p>`;
+      <p class="hint small">${esc(t('settings.m3uHint'))}</p>
+      <p class="hint small">${esc(t('settings.playlistsDir'))}<br><code>${esc(state.playlistsDir)}</code></p>`;
   };
 
   body.addEventListener('click', async (event) => {
@@ -255,19 +257,49 @@ export function openSettings() {
   for (const name of ['directories', 'scan', 'library']) {
     unsubscribe.push(on(name, draw));
   }
+  unsubscribe.push(
+    on('language', () => {
+      dialog.el.querySelector('.modal-head h2').textContent = t('settings.libraryTitle');
+      dialog.el.setAttribute('aria-label', t('settings.libraryTitle'));
+      draw();
+    }),
+  );
   draw();
   return dialog;
 }
 
 export function openPreferences() {
   const body = document.createElement('div');
-  let off = () => {};
-  const dialog = modal({ title: 'Configuración', content: body, wide: true, onClose: () => off() });
+  const unsubscribe = [];
+  const dialog = modal({
+    title: t('settings.title'),
+    content: body,
+    wide: true,
+    onClose: () => unsubscribe.forEach((off) => off()),
+  });
 
-  const cards = PALETTES.map(
-    ({ id, label }) => `
-      <button class="palette-card" role="radio" data-palette-id="${id}" aria-label="${esc(label)}">
+  let markPalettes = () => {};
+  let markLanguages = () => {};
+
+  const paletteCards = () => PALETTES.map(
+    ({ id }) => `
+      <button class="palette-card" role="radio" data-palette-id="${id}" aria-label="${esc(t(`palette.${id}`))}">
         <span class="pc-preview" data-palette="${id}" aria-hidden="true">
+          <span class="pc-side"></span>
+          <span class="pc-main">
+            <span class="pc-bar"></span>
+            <span class="pc-line"></span>
+            <span class="pc-line short"></span>
+          </span>
+        </span>
+        <span class="pc-name">${esc(t(`palette.${id}`))}<span class="pc-check">${icon('check', 11)}</span></span>
+      </button>`,
+  ).join('');
+
+  const languageCards = LANGUAGES.map(
+    ({ id, label }) => `
+      <button class="palette-card" role="radio" data-lang-id="${id}" aria-label="${esc(label)}">
+        <span class="pc-preview" aria-hidden="true">
           <span class="pc-side"></span>
           <span class="pc-main">
             <span class="pc-bar"></span>
@@ -279,28 +311,40 @@ export function openPreferences() {
       </button>`,
   ).join('');
 
-  body.innerHTML = `
-    <section class="settings-section">
-      <div class="settings-head"><h3>Apariencia</h3></div>
-      <p class="settings-title">Paleta de colores</p>
-      <p class="hint">Elige los colores de Sonora. La paleta se aplica tanto al tema claro como al oscuro.</p>
-      <div class="palette-grid" role="radiogroup" aria-label="Paleta de colores">${cards}</div>
-    </section>`;
+  const draw = () => {
+    body.innerHTML = `
+      <section class="settings-section">
+        <div class="settings-head"><h3>${esc(t('settings.appearance'))}</h3></div>
+        <p class="settings-title">${esc(t('settings.palette'))}</p>
+        <p class="hint">${esc(t('settings.paletteHint'))}</p>
+        <div class="palette-grid" role="radiogroup" aria-label="${esc(t('settings.palette'))}">${paletteCards()}</div>
+      </section>
+      <section class="settings-section">
+        <div class="settings-head"><h3>${esc(t('settings.language'))}</h3></div>
+        <p class="settings-title">${esc(t('settings.languageTitle'))}</p>
+        <p class="hint">${esc(t('settings.languageHint'))}</p>
+        <div class="palette-grid lang-grid" role="radiogroup" aria-label="${esc(t('settings.language'))}">${languageCards}</div>
+      </section>`;
 
-  const buttons = [...body.querySelectorAll('.palette-card')];
-  const mark = () => {
-    const active = currentPalette();
-    for (const button of buttons) {
-      const on = button.dataset.paletteId === active;
-      button.classList.toggle('active', on);
-      button.setAttribute('aria-checked', String(on));
-      button.tabIndex = on ? 0 : -1;
-    }
+    const palettes = [...body.querySelectorAll('[data-palette-id]')];
+    const languages = [...body.querySelectorAll('[data-lang-id]')];
+    const mark = (buttons, active) => {
+      for (const button of buttons) {
+        const selected = button.dataset.paletteId === active || button.dataset.langId === active;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-checked', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      }
+    };
+    markPalettes = () => mark(palettes, currentPalette());
+    markLanguages = () => mark(languages, currentLang());
+    markPalettes();
+    markLanguages();
   };
 
   const choose = (button) => {
-    setPalette(button.dataset.paletteId);
-    mark();
+    if (button.dataset.paletteId) setPalette(button.dataset.paletteId);
+    if (button.dataset.langId) setLang(button.dataset.langId);
   };
 
   body.addEventListener('click', (event) => {
@@ -309,17 +353,27 @@ export function openPreferences() {
   });
 
   body.addEventListener('keydown', (event) => {
-    const at = buttons.indexOf(document.activeElement);
+    const palettes = [...body.querySelectorAll('[data-palette-id]')];
+    const languages = [...body.querySelectorAll('[data-lang-id]')];
+    const group = palettes.includes(document.activeElement) ? palettes : languages;
+    const at = group.indexOf(document.activeElement);
     if (at < 0) return;
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const target = buttons[(at + step + buttons.length) % buttons.length];
+    const target = group[(at + step + group.length) % group.length];
     target.focus();
     choose(target);
   });
 
-  off = on('palette', mark);
-  mark();
+  unsubscribe.push(on('palette', () => markPalettes()));
+  unsubscribe.push(
+    on('language', () => {
+      dialog.el.querySelector('.modal-head h2').textContent = t('settings.title');
+      dialog.el.setAttribute('aria-label', t('settings.title'));
+      draw();
+    }),
+  );
+  draw();
   return dialog;
 }

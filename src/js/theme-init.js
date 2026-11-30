@@ -12,6 +12,13 @@
   } catch (error) {
     palette = null;
   }
+  var lang = null;
+  try {
+    lang = JSON.parse(localStorage.getItem('sonora:lang'));
+  } catch (error) {
+    lang = null;
+  }
+  if (['es', 'en', 'fr'].indexOf(lang) >= 0) document.documentElement.lang = lang;
   var theme = saved === 'light' || saved === 'dark'
     ? saved
     : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';

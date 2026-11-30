@@ -1,5 +1,6 @@
 import { fileUrl } from './api.js';
 import { emit, storage } from './util.js';
+import { t } from './i18n.js';
 
 const audio = document.getElementById('audio');
 
@@ -312,7 +313,7 @@ audio.addEventListener('error', () => {
   if (!player.current) return;
   failures += 1;
   emit('toast', {
-    message: `No se puede reproducir «${player.current.title}» en este sistema`,
+    message: t('player.playError', { title: player.current.title }),
     kind: 'error',
   });
   if (failures < player.queue.length && hasNext()) next();

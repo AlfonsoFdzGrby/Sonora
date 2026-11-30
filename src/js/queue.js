@@ -1,5 +1,6 @@
 import { player, jumpTo, removeAt, moveQueue } from './player.js';
 import { esc, fmtTime, on } from './util.js';
+import { t } from './i18n.js';
 import { icon, coverHtml, bindCoverFallback } from './visual.js';
 
 const OVERSCAN = 8;
@@ -48,7 +49,7 @@ export function queueList({ scroller, compact = false }) {
       : `<span class="c-num"><span class="num">${index + 1}</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="pl">${icon('play', 14)}</span></span>`;
     const action = current
       ? '<span class="c-act"></span>'
-      : `<span class="c-act"><button class="icon-btn sm" data-remove title="Quitar de la fila">${icon('x', 16)}</button></span>`;
+      : `<span class="c-act"><button class="icon-btn sm" data-remove title="${esc(t('menu.removeFromQueue'))}">${icon('x', 16)}</button></span>`;
     return `
       <div class="${classes.join(' ')}" data-index="${index}" style="top:${index * rowHeight}px;height:${rowHeight}px">
         ${lead}
@@ -267,6 +268,7 @@ export function queueList({ scroller, compact = false }) {
       if (compact) reveal();
     }),
     on('playstate', () => render(true)),
+    on('language', () => render(true)),
   ];
 
   refresh();

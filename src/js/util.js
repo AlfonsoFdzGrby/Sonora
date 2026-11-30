@@ -43,7 +43,9 @@ export function fmtTotal(ms) {
 }
 
 export function plural(count, one, many) {
-  return `${count.toLocaleString('es')} ${count === 1 ? one : many}`;
+  const lang = document.documentElement.lang || 'es';
+  const singular = new Intl.PluralRules(lang).select(count) === 'one';
+  return `${count.toLocaleString(lang)} ${singular ? one : many}`;
 }
 
 export function hueFrom(text) {
@@ -52,8 +54,12 @@ export function hueFrom(text) {
   return hash % 360;
 }
 
-const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
-export const compare = (a, b) => collator.compare(a, b);
+const collators = new Map();
+export function compare(a, b) {
+  const lang = document.documentElement.lang || 'es';
+  if (!collators.has(lang)) collators.set(lang, new Intl.Collator(lang, { sensitivity: 'base', numeric: true }));
+  return collators.get(lang).compare(a, b);
+}
 
 export function debounce(fn, delay) {
   let timer = 0;

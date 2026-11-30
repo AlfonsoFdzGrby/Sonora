@@ -15,31 +15,31 @@
         <span class="brand-name">Sonora</span>
       </div>
       <nav class="nav">
-        <button class="nav-item" data-nav="songs"><span data-icon="music"></span>Canciones</button>
-        <button class="nav-item" data-nav="albums"><span data-icon="disc"></span>Álbumes</button>
-        <button class="nav-item" data-nav="artists"><span data-icon="user"></span>Artistas</button>
-        <button class="nav-item" data-nav="queue"><span data-icon="queue"></span>Fila</button>
+        <button class="nav-item" data-nav="songs"><span data-icon="music"></span><span class="nav-label" data-i18n="nav.songs">Canciones</span></button>
+        <button class="nav-item" data-nav="albums"><span data-icon="disc"></span><span class="nav-label" data-i18n="nav.albums">Álbumes</span></button>
+        <button class="nav-item" data-nav="artists"><span data-icon="user"></span><span class="nav-label" data-i18n="nav.artists">Artistas</span></button>
+        <button class="nav-item" data-nav="queue"><span data-icon="queue"></span><span class="nav-label" data-i18n="nav.queue">Fila</span></button>
       </nav>
       <div class="side-head">
-        <span>Playlists</span>
-        <button class="icon-btn sm" data-act="new-playlist" title="Nueva playlist" data-icon="plus" data-size="16"></button>
+        <span data-i18n="nav.playlists">Playlists</span>
+        <button class="icon-btn sm" data-act="new-playlist" title="Nueva playlist" data-i18n-title="action.newPlaylist" data-icon="plus" data-size="16"></button>
       </div>
       <div class="playlist-list" id="playlist-list"></div>
       <div class="side-foot">
         <div class="scan-status" id="scan-status" hidden></div>
-        <button class="nav-item" data-act="open-settings"><span data-icon="folder"></span>Biblioteca</button>
-        <button class="nav-item" data-act="open-preferences"><span data-icon="settings"></span>Configuración</button>
+        <button class="nav-item" data-act="open-settings"><span data-icon="folder"></span><span class="nav-label" data-i18n="nav.library">Biblioteca</span></button>
+        <button class="nav-item" data-act="open-preferences"><span data-icon="settings"></span><span class="nav-label" data-i18n="nav.preferences">Configuración</span></button>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <button class="icon-btn" id="back" title="Atrás" data-icon="chevron-left" data-size="20"></button>
+        <button class="icon-btn" id="back" title="Atrás" data-i18n-title="action.back" data-icon="chevron-left" data-size="20"></button>
         <label class="search">
           <span data-icon="search" data-size="16"></span>
-          <input id="search" type="search" placeholder="Buscar canciones, álbumes o artistas" autocomplete="off" spellcheck="false">
+          <input id="search" type="search" placeholder="Buscar canciones, álbumes o artistas" data-i18n-placeholder="search.placeholder" autocomplete="off" spellcheck="false">
         </label>
-        <button class="icon-btn" id="theme-toggle" title="Cambiar tema" aria-label="Cambiar tema"></button>
+        <button class="icon-btn" id="theme-toggle" title="Cambiar tema" data-i18n-title="theme.toggle" data-i18n-aria="theme.toggle" aria-label="Cambiar tema"></button>
       </header>
       <div class="scan-line" id="scan-line"></div>
       <section class="view" id="view"></section>

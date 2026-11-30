@@ -2,7 +2,8 @@ import { player, playList } from './player.js';
 import { showAddToPlaylist, removeTrackAt, enqueueTracks, playNextTracks } from './actions.js';
 import { showMenu } from './overlays.js';
 import { state } from './store.js';
-import { esc, fmtTime, on, plural } from './util.js';
+import { esc, fmtTime, on } from './util.js';
+import { t, p } from './i18n.js';
 import { icon, coverHtml, bindCoverFallback } from './visual.js';
 import { enableDrag } from './dragdrop.js';
 import { isSelected, selectionSize, selectedTracks, selectTracks, deselectTracks, toggleTrack, clearSelection } from './selection.js';
@@ -29,9 +30,9 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
 
   root.innerHTML = `
     <div class="tl-head">
-      <span class="c-num">${showIndex ? '<span class="th-num">#</span>' : ''}<button class="icon-btn sm tl-pick" data-select-all title="Seleccionar todas" aria-label="Seleccionar todas">${icon('square', 16)}</button></span>
-      ${sortHeader('title', 'Título')}
-      ${showAlbum ? sortHeader('album', 'Álbum') : ''}
+      <span class="c-num">${showIndex ? '<span class="th-num">#</span>' : ''}<button class="icon-btn sm tl-pick" data-select-all title="${esc(t('tl.selectAll'))}" aria-label="${esc(t('tl.selectAll'))}">${icon('square', 16)}</button></span>
+      ${sortHeader('title', esc(t('tl.title')))}
+      ${showAlbum ? sortHeader('album', esc(t('tl.album'))) : ''}
       ${sortHeader('duration', icon('clock', 14))}
       <span class="c-act"></span>
     </div>
@@ -53,7 +54,7 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
     if (current) classes.push('current');
     if (current && player.playing) classes.push('playing');
     if (track.missing) classes.push('missing');
-    const check = `<button class="row-check" data-select${track.missing ? ' disabled' : ''} title="Seleccionar canción" aria-pressed="false">${icon('check', 13)}</button>`;
+    const check = `<button class="row-check" data-select${track.missing ? ' disabled' : ''} title="${esc(t('tl.selectTrack'))}" aria-pressed="false">${icon('check', 13)}</button>`;
     const lead = showIndex
       ? `<span class="c-num"><span class="num">${index + 1}</span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="pl">${icon('play', 14)}</span>${check}</span>`
       : `<span class="c-num"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="pl">${icon('play', 14)}</span>${check}</span>`;
@@ -65,7 +66,7 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
         <span class="c-title">${art}<span class="titles"><span class="t">${esc(track.title)}</span><span class="s">${sub}</span></span></span>
         ${showAlbum ? `<span class="c-album">${esc(track.albumName)}</span>` : ''}
         <span class="c-dur">${track.missing ? '—' : fmtTime(track.durationMs / 1000)}</span>
-        <span class="c-act"><button class="icon-btn sm" data-more title="Más opciones">${icon('more', 18)}</button></span>
+        <span class="c-act"><button class="icon-btn sm" data-more title="${esc(t('tl.more'))}">${icon('more', 18)}</button></span>
       </div>`;
   }
 
@@ -77,7 +78,7 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
     const all = selectable.length > 0 && selectable.every((index) => isSelected(tracks[index]));
     const pick = root.querySelector('[data-select-all]');
     pick.innerHTML = icon(all ? 'check-square' : 'square', 16);
-    pick.title = all ? 'Quitar selección' : 'Seleccionar todas';
+    pick.title = t(all ? 'tl.deselectAll' : 'tl.selectAll');
     pick.setAttribute('aria-label', pick.title);
     root.classList.toggle('selecting', selectionSize() > 0);
     rows.querySelectorAll('.row').forEach((row) => {
@@ -146,17 +147,17 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
     const chosen = isSelected(tracks[index]) && selectionSize() > 1 ? selectedTracks() : [];
     if (chosen.length) {
       showMenu(x, y, [
-        { header: `${plural(chosen.length, 'canción', 'canciones')} seleccionadas` },
-        { label: 'Reproducir', icon: 'play', onSelect: () => { clearSelection(); playList(chosen, 0); } },
-        { label: 'Reproducir a continuación', icon: 'queue', onSelect: () => { clearSelection(); playNextTracks(chosen); } },
-        { label: 'Agregar a la fila', icon: 'plus', onSelect: () => { clearSelection(); enqueueTracks(chosen); } },
+        { header: t('menu.selected', { count: p('count.song', chosen.length) }) },
+        { label: t('menu.play'), icon: 'play', onSelect: () => { clearSelection(); playList(chosen, 0); } },
+        { label: t('menu.playNext'), icon: 'queue', onSelect: () => { clearSelection(); playNextTracks(chosen); } },
+        { label: t('menu.enqueue'), icon: 'plus', onSelect: () => { clearSelection(); enqueueTracks(chosen); } },
         {
-          label: 'Agregar a playlist…',
+          label: t('menu.addPlaylist'),
           icon: 'plus',
           onSelect: () => showAddToPlaylist(x, y, chosen.map((track) => track.path), clearSelection),
         },
         { separator: true },
-        { label: 'Cancelar selección', icon: 'x', onSelect: clearSelection },
+        { label: t('menu.clearSelection'), icon: 'x', onSelect: clearSelection },
       ]);
       return;
     }
@@ -164,23 +165,23 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
     if (!track || track.missing) {
       if (playlist && track) {
         showMenu(x, y, [
-          { label: 'Quitar de la playlist', icon: 'trash', danger: true, onSelect: single(() => removeTrackAt(playlist, index)) },
+          { label: t('menu.removeFromPlaylist'), icon: 'trash', danger: true, onSelect: single(() => removeTrackAt(playlist, index)) },
         ]);
       }
       return;
     }
     const items = [
       {
-        label: isSelected(track) ? 'Deseleccionar' : 'Seleccionar',
+        label: t(isSelected(track) ? 'menu.deselect' : 'menu.select'),
         icon: 'check-square',
         onSelect: () => toggleSelect(index),
       },
       { separator: true },
-      { label: 'Reproducir', icon: 'play', onSelect: single(() => playList(tracks, index)) },
-      { label: 'Reproducir a continuación', icon: 'queue', onSelect: single(() => playNextTracks([track])) },
-      { label: 'Agregar a la fila', icon: 'plus', onSelect: single(() => enqueueTracks([track])) },
+      { label: t('menu.play'), icon: 'play', onSelect: single(() => playList(tracks, index)) },
+      { label: t('menu.playNext'), icon: 'queue', onSelect: single(() => playNextTracks([track])) },
+      { label: t('menu.enqueue'), icon: 'plus', onSelect: single(() => enqueueTracks([track])) },
       {
-        label: 'Agregar a playlist…',
+        label: t('menu.addPlaylist'),
         icon: 'plus',
         onSelect: () => showAddToPlaylist(x, y, [track.path]),
       },
@@ -188,7 +189,7 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
     if (playlist) {
       items.push({ separator: true });
       items.push({
-        label: 'Quitar de la playlist',
+        label: t('menu.removeFromPlaylist'),
         icon: 'trash',
         danger: true,
         onSelect: single(() => removeTrackAt(playlist, index)),
@@ -206,8 +207,8 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
       tracks: dragging,
       mark: row,
       label: {
-        title: dragging.length > 1 ? `${plural(dragging.length, 'canción', 'canciones')} seleccionadas` : track.title,
-        subtitle: dragging.length > 1 ? 'Arrastrando selección' : track.artistName,
+        title: dragging.length > 1 ? t('menu.selected', { count: p('count.song', dragging.length) }) : track.title,
+        subtitle: dragging.length > 1 ? t('drag.selection') : track.artistName,
         meta: dragging.length > 1 ? '' : fmtTime(track.durationMs / 1000),
         coverUrl: track.coverUrl,
         seed: track.albumName || track.title,

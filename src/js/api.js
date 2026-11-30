@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 const tauri = window.__TAURI__;
 
 export const invoke = (command, args) => tauri.core.invoke(command, args);
@@ -10,7 +12,7 @@ export async function pickDirectory() {
   const selected = await tauri.dialog.open({
     directory: true,
     multiple: false,
-    title: 'Selecciona una carpeta de música',
+    title: t('api.pickFolder'),
   });
   return typeof selected === 'string' ? selected : null;
 }
@@ -19,8 +21,8 @@ export async function pickPlaylistFile() {
   const selected = await tauri.dialog.open({
     directory: false,
     multiple: false,
-    title: 'Selecciona una playlist .m3u',
-    filters: [{ name: 'Playlists M3U', extensions: ['m3u', 'm3u8'] }],
+    title: t('api.pickPlaylist'),
+    filters: [{ name: t('api.playlistFilter'), extensions: ['m3u', 'm3u8'] }],
   });
   return typeof selected === 'string' ? selected : null;
 }

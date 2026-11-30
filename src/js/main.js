@@ -10,7 +10,9 @@ import { mountIcons, icon } from './visual.js';
 import { currentTheme, initPalette, initTheme, toggleTheme } from './theme.js';
 import { initEq } from './eq.js';
 import { initSelection } from './selection.js';
+import { initI18n, t } from './i18n.js';
 
+initI18n();
 mountIcons();
 
 const scroller = $('#view');
@@ -60,7 +62,9 @@ function renderScan() {
     line.style.removeProperty('--progress');
     return;
   }
-  status.textContent = total ? `Escaneando ${done.toLocaleString('es')} / ${total.toLocaleString('es')}` : 'Buscando música…';
+  status.textContent = total
+    ? t('scan.scanning', { done: done.toLocaleString(document.documentElement.lang), total: total.toLocaleString(document.documentElement.lang) })
+    : t('scan.searching');
   line.style.setProperty('--progress', total ? `${(done / total) * 100}%` : '15%');
 }
 
@@ -207,11 +211,16 @@ const themeButton = $('#theme-toggle');
 const drawTheme = () => {
   const light = currentTheme() === 'light';
   themeButton.innerHTML = icon(light ? 'sun' : 'moon', 18);
-  themeButton.title = light ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
+  themeButton.title = light ? t('theme.dark') : t('theme.light');
   themeButton.setAttribute('aria-label', themeButton.title);
 };
 themeButton.addEventListener('click', toggleTheme);
 on('theme', drawTheme);
+on('language', () => {
+  store.retranslateLibrary();
+  renderScan();
+  drawTheme();
+});
 initTheme();
 initPalette();
 drawTheme();
@@ -228,7 +237,7 @@ async function start() {
   try {
     await store.init();
   } catch (error) {
-    toast(`No se pudo cargar la biblioteca: ${error?.message ?? error}`, 'error');
+    toast(t('error.loadLibrary', { error: error?.message ?? error }), 'error');
     return;
   }
   if (store.state.directories.length && !store.state.tracks.length) {

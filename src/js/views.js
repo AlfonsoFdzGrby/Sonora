@@ -3,7 +3,8 @@ import { queueList } from './queue.js';
 import { trackList } from './tracklist.js';
 import { state, navigate, search, sortTracks, resolvePlaylist, artistKeyFor } from './store.js';
 import { chooseDirectory, promptRename, promptDelete, promptNewPlaylist, enqueueTracks, showAddToPlaylist } from './actions.js';
-import { $, esc, fmtTotal, norm, plural, debounce, on } from './util.js';
+import { $, esc, fmtTotal, norm, debounce, on } from './util.js';
+import { t, p } from './i18n.js';
 import { icon, coverHtml, bindCoverFallback } from './visual.js';
 import { enableDrag } from './dragdrop.js';
 
@@ -18,9 +19,9 @@ function emptyLibrary() {
   const el = html(`
     <div class="empty">
       <div class="empty-art">${icon('music', 40)}</div>
-      <h2>Tu biblioteca está vacía</h2>
-      <p>Agrega una carpeta con tu música y Sonora leerá sus etiquetas, portadas y álbumes.</p>
-      <button class="btn primary lg" data-add>${icon('folder', 18)}Agregar carpeta de música</button>
+      <h2>${esc(t('view.emptyLibraryTitle'))}</h2>
+      <p>${esc(t('view.emptyLibraryText'))}</p>
+      <button class="btn primary lg" data-add>${icon('folder', 18)}${esc(t('view.addMusicFolder'))}</button>
     </div>`);
   $('[data-add]', el).addEventListener('click', chooseDirectory);
   return { el };
@@ -42,13 +43,13 @@ function pageHead({ kicker, title, meta, actions = '' }) {
     </div>`;
 }
 
-const playButtons = `
-  <button class="btn primary" data-play>${icon('play', 16)}Reproducir</button>
-  <button class="btn" data-shuffle>${icon('shuffle', 16)}Aleatorio</button>
-  <button class="btn" data-enqueue>${icon('queue', 16)}A la fila</button>`;
+const playButtons = () => `
+  <button class="btn primary" data-play>${icon('play', 16)}${esc(t('view.play'))}</button>
+  <button class="btn" data-shuffle>${icon('shuffle', 16)}${esc(t('view.shuffle'))}</button>
+  <button class="btn" data-enqueue>${icon('queue', 16)}${esc(t('view.enqueue'))}</button>`;
 
-const collectionButtons = `${playButtons}
-  <button class="btn" data-add-pl>${icon('plus', 16)}A playlist</button>`;
+const collectionButtons = () => `${playButtons()}
+  <button class="btn" data-add-pl>${icon('plus', 16)}${esc(t('view.addPlaylist'))}</button>`;
 
 function bindAddToPlaylist(el, tracks) {
   $('[data-add-pl]', el)?.addEventListener('click', (event) => {
@@ -76,7 +77,7 @@ function pickCard(target) {
     mark: card,
     label: {
       title: name,
-      subtitle: plural(source.tracks.length, 'canción', 'canciones'),
+      subtitle: p('count.song', source.tracks.length),
       meta: fmtTotal(source.durationMs),
       coverUrl: source.coverUrl,
       seed: name,
@@ -85,18 +86,18 @@ function pickCard(target) {
 }
 
 function songsView(scroller) {
-  if (!state.tracks.length) return state.scan.active ? emptyMessage('Escaneando…', 'Leyendo tu música.') : emptyLibrary();
+  if (!state.tracks.length) return state.scan.active ? emptyMessage(t('view.scanning'), t('view.scanningText')) : emptyLibrary();
 
   const el = html(`
     ${pageHead({
-      kicker: 'Biblioteca',
-      title: 'Canciones',
+      kicker: t('view.library'),
+      title: t('view.songs'),
       meta: '',
-      actions: playButtons,
+      actions: playButtons(),
     })}
     <label class="filter">
       <span>${icon('search', 15)}</span>
-      <input type="search" placeholder="Filtrar canciones" value="${esc(state.filter)}" autocomplete="off" spellcheck="false">
+      <input type="search" placeholder="${esc(t('view.filterPlaceholder'))}" value="${esc(state.filter)}" autocomplete="off" spellcheck="false">
     </label>
     <div class="list-host"></div>`);
 
@@ -113,11 +114,11 @@ function songsView(scroller) {
     current = sortTracks(base, state.sort.key, state.sort.dir);
     const total = current.reduce((sum, t) => sum + t.durationMs, 0);
     meta.textContent = tokens.length
-      ? `${plural(current.length, 'resultado', 'resultados')} de ${state.tracks.length.toLocaleString('es')}`
-      : `${plural(current.length, 'canción', 'canciones')} · ${fmtTotal(total)}`;
+      ? `${p('count.result', current.length)} ${t('view.of', { total: state.tracks.length.toLocaleString(document.documentElement.lang) })}`
+      : `${p('count.song', current.length)} · ${fmtTotal(total)}`;
     host.innerHTML = '';
     if (!current.length) {
-      host.innerHTML = '<div class="empty small"><p>Ninguna canción coincide con el filtro.</p></div>';
+      host.innerHTML = `<div class="empty small"><p>${esc(t('view.noFilterMatch'))}</p></div>`;
       return;
     }
     list = trackList({
@@ -157,7 +158,7 @@ function albumCard(album) {
 function albumsView() {
   if (!state.albums.length) return emptyLibrary();
   const el = html(`
-    ${pageHead({ kicker: 'Biblioteca', title: 'Álbumes', meta: plural(state.albums.length, 'álbum', 'álbumes') })}
+    ${pageHead({ kicker: t('view.library'), title: t('view.albums'), meta: p('count.album', state.albums.length) })}
     <div class="grid">${state.albums.map(albumCard).join('')}</div>`);
   bindCoverFallback(el);
   enableDrag(el, pickCard);
@@ -176,12 +177,12 @@ function artistsView() {
       <button class="card artist" data-artist="${esc(artist.key)}">
         ${coverHtml(artist.coverUrl, artist.name, 'round', 44)}
         <span class="card-title">${esc(artist.name)}</span>
-        <span class="card-sub">${plural(artist.albums.length, 'álbum', 'álbumes')} · ${plural(artist.tracks.length, 'canción', 'canciones')}</span>
+        <span class="card-sub">${p('count.album', artist.albums.length)} · ${p('count.song', artist.tracks.length)}</span>
       </button>`,
     )
     .join('');
   const el = html(`
-    ${pageHead({ kicker: 'Biblioteca', title: 'Artistas', meta: plural(state.artists.length, 'artista', 'artistas') })}
+    ${pageHead({ kicker: t('view.library'), title: t('view.artists'), meta: p('count.artist', state.artists.length) })}
     <div class="grid">${cards}</div>`);
   bindCoverFallback(el);
   enableDrag(el, pickCard);
@@ -194,16 +195,16 @@ function artistsView() {
 
 function albumView(scroller, key) {
   const album = state.albumsByKey.get(key);
-  if (!album) return emptyMessage('Álbum no encontrado', 'Es posible que ya no esté en tu biblioteca.');
+  if (!album) return emptyMessage(t('view.albumNotFound'), t('view.noLongerInLibrary'));
   const artistKey = artistKeyFor(album.artist);
   const el = html(`
     <div class="detail-head">
       ${coverHtml(album.coverUrl, album.title, 'xl', 64)}
       <div class="dh-text">
-        <span class="kicker">Álbum</span>
+        <span class="kicker">${esc(t('details.album'))}</span>
         <h1>${esc(album.title)}</h1>
-        <span class="meta">${artistKey ? `<button class="link" data-artist="${esc(artistKey)}">${esc(album.artist)}</button>` : esc(album.artist)}${album.year ? ` · ${album.year}` : ''} · ${plural(album.tracks.length, 'canción', 'canciones')} · ${fmtTotal(album.durationMs)}</span>
-        <div class="ph-actions">${collectionButtons}</div>
+        <span class="meta">${artistKey ? `<button class="link" data-artist="${esc(artistKey)}">${esc(album.artist)}</button>` : esc(album.artist)}${album.year ? ` · ${album.year}` : ''} · ${p('count.song', album.tracks.length)} · ${fmtTotal(album.durationMs)}</span>
+        <div class="ph-actions">${collectionButtons()}</div>
       </div>
     </div>
     <div class="list-host"></div>`);
@@ -218,20 +219,20 @@ function albumView(scroller, key) {
 
 function artistView(scroller, key) {
   const artist = state.artistsByKey.get(key);
-  if (!artist) return emptyMessage('Artista no encontrado', 'Es posible que ya no esté en tu biblioteca.');
+  if (!artist) return emptyMessage(t('view.artistNotFound'), t('view.noLongerInLibrary'));
   const el = html(`
     <div class="detail-head">
       ${coverHtml(artist.coverUrl, artist.name, 'xl round', 64)}
       <div class="dh-text">
-        <span class="kicker">Artista</span>
+        <span class="kicker">${esc(t('details.artist'))}</span>
         <h1>${esc(artist.name)}</h1>
-        <span class="meta">${plural(artist.albums.length, 'álbum', 'álbumes')} · ${plural(artist.tracks.length, 'canción', 'canciones')} · ${fmtTotal(artist.durationMs)}</span>
-        <div class="ph-actions">${collectionButtons}</div>
+        <span class="meta">${p('count.album', artist.albums.length)} · ${p('count.song', artist.tracks.length)} · ${fmtTotal(artist.durationMs)}</span>
+        <div class="ph-actions">${collectionButtons()}</div>
       </div>
     </div>
-    <h3 class="section">Álbumes</h3>
+    <h3 class="section">${esc(t('view.albums'))}</h3>
     <div class="grid compact">${artist.albums.map(albumCard).join('')}</div>
-    <h3 class="section">Canciones</h3>
+    <h3 class="section">${esc(t('view.songs'))}</h3>
     <div class="list-host"></div>`);
   bindCoverFallback(el);
   bindPlay(el, artist.tracks);
@@ -248,19 +249,19 @@ function artistView(scroller, key) {
 
 function playlistView(scroller, name) {
   const playlist = state.playlists.find((p) => p.name === name);
-  if (!playlist) return emptyMessage('Playlist no encontrada', 'Es posible que haya sido eliminada.');
+  if (!playlist) return emptyMessage(t('view.playlistNotFound'), t('view.playlistRemoved'));
   const tracks = resolvePlaylist(playlist);
   const available = tracks.filter((t) => !t.missing);
   const total = available.reduce((sum, t) => sum + t.durationMs, 0);
   const missing = tracks.length - available.length;
   const el = html(`
     ${pageHead({
-      kicker: 'Playlist',
+      kicker: t('nav.playlists'),
       title: playlist.name,
-      meta: `${plural(tracks.length, 'canción', 'canciones')}${tracks.length ? ` · ${fmtTotal(total)}` : ''}${missing ? ` · ${missing} no disponible${missing > 1 ? 's' : ''}` : ''}`,
-      actions: `${tracks.length ? playButtons : ''}
-        <button class="btn" data-rename>${icon('edit', 16)}Renombrar</button>
-        <button class="btn danger-ghost" data-delete>${icon('trash', 16)}Eliminar</button>`,
+      meta: `${p('count.song', tracks.length)}${tracks.length ? ` · ${fmtTotal(total)}` : ''}${missing ? ` · ${p('count.missing', missing)}` : ''}`,
+      actions: `${tracks.length ? playButtons() : ''}
+        <button class="btn" data-rename>${icon('edit', 16)}${esc(t('act.renameMenu'))}</button>
+        <button class="btn danger-ghost" data-delete>${icon('trash', 16)}${esc(t('act.deleteMenu'))}</button>`,
     })}
     <div class="list-host"></div>`);
   bindPlay(el, tracks);
@@ -269,7 +270,7 @@ function playlistView(scroller, name) {
   if (!tracks.length) {
     $('.list-host', el).innerHTML = `
       <div class="empty small">
-        <p>Esta playlist está vacía. Usa el menú <b>⋯</b> de cualquier canción para agregarla aquí.</p>
+        <p>${t('view.playlistEmpty')}</p>
       </div>`;
     return { el };
   }
@@ -281,27 +282,27 @@ function playlistView(scroller, name) {
 function searchView(scroller, query) {
   const found = search(query);
   const total = found.artists.length + found.albums.length + found.tracks.length;
-  if (!total) return emptyMessage('Sin resultados', `No encontramos nada para «${query}».`);
+  if (!total) return emptyMessage(t('search.noResults'), t('view.noResults', { query }));
 
   const el = html(`
     ${pageHead({
-      kicker: 'Búsqueda',
+      kicker: t('view.search'),
       title: `«${query}»`,
-      meta: plural(found.tracks.length, 'canción', 'canciones'),
-      actions: found.tracks.length ? playButtons : '',
+      meta: p('count.song', found.tracks.length),
+      actions: found.tracks.length ? playButtons() : '',
     })}
-    ${found.artists.length ? `<h3 class="section">Artistas</h3><div class="grid compact">${found.artists
+    ${found.artists.length ? `<h3 class="section">${esc(t('view.artists'))}</h3><div class="grid compact">${found.artists
       .map(
         (artist) => `
         <button class="card artist" data-artist="${esc(artist.key)}">
           ${coverHtml(artist.coverUrl, artist.name, 'round', 36)}
           <span class="card-title">${esc(artist.name)}</span>
-          <span class="card-sub">${plural(artist.tracks.length, 'canción', 'canciones')}</span>
+          <span class="card-sub">${p('count.song', artist.tracks.length)}</span>
         </button>`,
       )
       .join('')}</div>` : ''}
-    ${found.albums.length ? `<h3 class="section">Álbumes</h3><div class="grid compact">${found.albums.map(albumCard).join('')}</div>` : ''}
-    ${found.tracks.length ? '<h3 class="section">Canciones</h3><div class="list-host"></div>' : ''}`);
+    ${found.albums.length ? `<h3 class="section">${esc(t('view.albums'))}</h3><div class="grid compact">${found.albums.map(albumCard).join('')}</div>` : ''}
+    ${found.tracks.length ? `<h3 class="section">${esc(t('view.songs'))}</h3><div class="list-host"></div>` : ''}`);
   bindCoverFallback(el);
   bindPlay(el, found.tracks);
   enableDrag(el, pickCard);
@@ -319,23 +320,23 @@ function searchView(scroller, query) {
 
 function queueView(scroller) {
   if (!player.queue.length) {
-    return emptyMessage('La fila está vacía', 'Reproduce una canción o usa «Agregar a la fila» en el menú ⋯ de cualquier canción.');
+    return emptyMessage(t('view.queueEmpty'), t('view.queueEmptyText'));
   }
   const el = html(`
     ${pageHead({
-      kicker: 'Reproducción',
-      title: 'Fila de reproducción',
+      kicker: t('view.playback'),
+      title: t('view.queue'),
       meta: '',
       actions: `
-        <button class="btn" data-save>${icon('plus', 16)}Guardar como playlist</button>
-        <button class="btn danger-ghost" data-clear title="Quita todo excepto la canción actual">${icon('trash', 16)}Limpiar fila</button>`,
+        <button class="btn" data-save>${icon('plus', 16)}${esc(t('view.saveAsPlaylist'))}</button>
+        <button class="btn danger-ghost" data-clear title="${esc(t('view.clearQueueTitle'))}">${icon('trash', 16)}${esc(t('view.clearQueue'))}</button>`,
     })}
     <div class="list-host"></div>`);
   const meta = $('.meta', el);
 
   const drawMeta = () => {
     const total = player.queue.reduce((sum, entry) => sum + entry.track.durationMs, 0);
-    meta.textContent = `${plural(player.queue.length, 'canción', 'canciones')} · ${fmtTotal(total)}${player.shuffle ? ' · Aleatorio activado' : ''}`;
+    meta.textContent = `${p('count.song', player.queue.length)} · ${fmtTotal(total)}${player.shuffle ? ` · ${t('view.shuffleOn')}` : ''}`;
   };
 
   const list = queueList({ scroller });

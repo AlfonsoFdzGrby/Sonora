@@ -1,5 +1,6 @@
 import { askText, confirmDialog, modal } from './overlays.js';
-import { $, esc } from './util.js';
+import { $, esc, on } from './util.js';
+import { t } from './i18n.js';
 import { icon } from './visual.js';
 import * as eq from './eq.js';
 
@@ -91,29 +92,36 @@ const gridMarkup = `
   ${DB_TICKS.map((db) => `<line class="eq-grid-line${db === 0 ? ' eq-zero' : ''}" x1="0" y1="${yOf(db)}" x2="${W}" y2="${yOf(db)}"/><text class="eq-grid-label" x="6" y="${yOf(db) - 4}">${db > 0 ? '+' : ''}${db}</text>`).join('')}
   ${F_TICKS.map((f) => `<line class="eq-grid-line" x1="${xOf(f)}" y1="0" x2="${xOf(f)}" y2="${H}"/><text class="eq-axis-label" x="${xOf(f)}" y="${H + 15}" text-anchor="${f === MIN_F ? 'start' : f === MAX_F ? 'end' : 'middle'}">${tickLabel(f)}</text>`).join('')}`;
 
-const nodesMarkup = eq.BANDS.map((band) => `
+const bandName = (band) => t(`eq.band.${band.id}`);
+const presetName = (kind, name) => {
+  if (kind !== 'factory') return name;
+  const translated = t(`eq.preset.${name}`);
+  return translated === `eq.preset.${name}` ? name : translated;
+};
+
+const nodesMarkup = () => eq.BANDS.map((band) => `
   <g class="eq-node" data-band="${band.id}">
     <line class="eq-guide"/>
     <circle class="eq-halo" r="16"/>
-    <circle class="eq-point" r="7" tabindex="0" role="slider" aria-label="${esc(band.label)}" aria-valuemin="${eq.GAIN_MIN}" aria-valuemax="${eq.GAIN_MAX}"/>
+    <circle class="eq-point" r="7" tabindex="0" role="slider" aria-label="${esc(bandName(band))}" aria-valuemin="${eq.GAIN_MIN}" aria-valuemax="${eq.GAIN_MAX}"/>
   </g>`).join('');
 
-const bandCardsMarkup = eq.BANDS.map((band) => `
+const bandCardsMarkup = () => eq.BANDS.map((band) => `
   <div class="eq-band" data-card="${band.id}">
-    <span class="eq-band-name">${esc(band.label)}</span>
+    <span class="eq-band-name">${esc(bandName(band))}</span>
     <strong class="eq-band-gain" data-gain></strong>
     <div class="eq-meter"><i></i></div>
     <div class="eq-band-meta"><span data-freq></span><span data-extra></span></div>
   </div>`).join('');
 
-const presetChip = (kind, preset) => `<button class="eq-chip" data-preset="${kind}:${esc(preset.name)}">${esc(preset.name)}</button>`;
+const presetChip = (kind, preset) => `<button class="eq-chip" data-preset="${kind}:${esc(preset.name)}">${esc(presetName(kind, preset.name))}</button>`;
 
 const userChipsMarkup = () => {
   const active = eq.activePresetName();
   const removable = eq.userPresets().some((preset) => preset.name === active);
   return `${eq.userPresets().map((preset) => presetChip('user', preset)).join('')}
-    <button class="eq-chip add" data-save>${icon('plus', 14)}Guardar actual</button>
-    <button class="eq-chip remove" data-delete ${removable ? '' : 'disabled'}>${icon('trash', 14)}Eliminar</button>`;
+    <button class="eq-chip add" data-save>${icon('plus', 14)}${esc(t('eq.saveCurrent'))}</button>
+    <button class="eq-chip remove" data-delete ${removable ? '' : 'disabled'}>${icon('trash', 14)}${esc(t('eq.remove'))}</button>`;
 };
 
 export function openEqualizer() {
@@ -121,8 +129,8 @@ export function openEqualizer() {
 
   const body = document.createElement('div');
   if (!eq.supported()) {
-    body.innerHTML = '<p class="hint">Este WebView no admite Web Audio, así que el ecualizador no está disponible.</p>';
-    modal({ title: 'Ecualizador', content: body, className: 'eq-modal' });
+    body.innerHTML = `<p class="hint">${esc(t('eq.unsupported'))}</p>`;
+    modal({ title: t('eq.title'), content: body, className: 'eq-modal' });
     return;
   }
 
@@ -131,18 +139,18 @@ export function openEqualizer() {
     <section class="eq-card eq-hero">
       <span class="eq-hero-ico">${icon('sliders', 20)}</span>
       <div class="eq-hero-text">
-        <strong>Ecualizador de 5 bandas</strong>
+        <strong>${esc(t('eq.fiveBands'))}</strong>
         <span data-status></span>
       </div>
       <label class="eq-switch">
-        <input type="checkbox" id="eq-enabled" aria-label="Activar ecualizador">
+        <input type="checkbox" id="eq-enabled" aria-label="${esc(t('eq.enable'))}">
         <span class="eq-switch-track"><span class="eq-switch-thumb"></span></span>
       </label>
     </section>
 
     <section class="eq-card eq-chart-card">
       <div class="eq-stage">
-        <svg class="eq-chart" viewBox="0 0 ${W} ${VH}" role="img" aria-label="Curva de respuesta del ecualizador">
+        <svg class="eq-chart" viewBox="0 0 ${W} ${VH}" role="img" aria-label="${esc(t('eq.chartLabel'))}">
           <defs>
             <linearGradient id="eq-stroke" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0">
               <stop offset="0" style="stop-color: var(--accent)"/>
@@ -152,54 +160,54 @@ export function openEqualizer() {
           <g class="eq-grid">${gridMarkup}</g>
           <path class="eq-area"></path>
           <path class="eq-curve"></path>
-          <g class="eq-points">${nodesMarkup}</g>
+          <g class="eq-points">${nodesMarkup()}</g>
         </svg>
         <div class="eq-tip" role="status"></div>
       </div>
-      <button class="btn sm ghost eq-chart-reset" data-reset title="Volver a la curva plana">${icon('refresh', 15)}Restablecer curva</button>
-      <p class="eq-chart-hint">Arrastra los puntos para ajustar frecuencia y ganancia. Doble clic para reiniciar una banda.</p>
+      <button class="btn sm ghost eq-chart-reset" data-reset title="${esc(t('eq.resetTitle'))}">${icon('refresh', 15)}${esc(t('eq.resetCurve'))}</button>
+      <p class="eq-chart-hint">${esc(t('eq.chartHint'))}</p>
     </section>
 
     <section class="eq-card eq-q-card">
       <div class="eq-q-head">
         <div class="eq-q-title">
-          <strong>Ancho de las bandas medias</strong>
-          <span>Factor Q de medios bajos, medios y medios altos</span>
+          <strong>${esc(t('eq.qTitle'))}</strong>
+          <span>${esc(t('eq.qSubtitle'))}</span>
         </div>
         <output class="eq-q-value" data-global-qvalue></output>
       </div>
       <div class="eq-q-row">
-        <span>Amplio</span>
-        <input type="range" class="range eq-q" id="eq-global-q" min="0.1" max="10" step="0.1" aria-label="Q de las bandas medias">
-        <span>Estrecho</span>
+        <span>${esc(t('eq.wide'))}</span>
+        <input type="range" class="range eq-q" id="eq-global-q" min="0.1" max="10" step="0.1" aria-label="${esc(t('eq.qLabel'))}">
+        <span>${esc(t('eq.narrow'))}</span>
       </div>
     </section>
 
     <section class="eq-card eq-mode-card">
       <div class="eq-mode-head">
         <div class="eq-mode-title">
-          <strong>Canales de audio</strong>
-          <span>Mezcla la señal estéreo en un solo canal</span>
+          <strong>${esc(t('eq.channelsTitle'))}</strong>
+          <span>${esc(t('eq.channelsSubtitle'))}</span>
         </div>
         <output class="eq-q-value" data-mode-value></output>
       </div>
-      <div class="eq-mode-row" role="group" aria-label="Canales de audio">
-        <button class="eq-chip" data-channel="stereo" aria-pressed="true">Estéreo</button>
-        <button class="eq-chip" data-channel="mono" aria-pressed="false">Mono</button>
+      <div class="eq-mode-row" role="group" aria-label="${esc(t('eq.channelsLabel'))}">
+        <button class="eq-chip" data-channel="stereo" aria-pressed="true">${esc(t('eq.stereo'))}</button>
+        <button class="eq-chip" data-channel="mono" aria-pressed="false">${esc(t('eq.mono'))}</button>
       </div>
     </section>
 
-    <div class="eq-bands">${bandCardsMarkup}</div>
+    <div class="eq-bands">${bandCardsMarkup()}</div>
 
     <section class="eq-presets">
       <div class="eq-preset-group">
-        <div class="eq-group-head"><span class="eq-group-label">Incluidos</span></div>
+        <div class="eq-group-head"><span class="eq-group-label">${esc(t('eq.included'))}</span></div>
         <div class="eq-chips">${eq.FACTORY_PRESETS.map((preset) => presetChip('factory', preset)).join('')}</div>
       </div>
       <div class="eq-preset-group">
         <div class="eq-group-head">
-          <span class="eq-group-label">Tus presets</span>
-          <span class="eq-group-note">Se guardan en este equipo</span>
+          <span class="eq-group-label">${esc(t('eq.yourPresets'))}</span>
+          <span class="eq-group-note">${esc(t('eq.savedHere'))}</span>
         </div>
         <div class="eq-chips" data-user-chips>${userChipsMarkup()}</div>
       </div>
@@ -250,7 +258,7 @@ export function openEqualizer() {
     const definition = eq.BANDS.find((item) => item.id === id);
     const left = (xOf(band.freq) / W) * 100;
     const top = (yOf(band.gain) / VH) * 100;
-    tip.textContent = `${definition.label} · ${hzLabel(band.freq)} · ${dbLabel(band.gain)}`;
+    tip.textContent = `${bandName(definition)} · ${hzLabel(band.freq)} · ${dbLabel(band.gain)}`;
     tip.style.left = `${left}%`;
     tip.style.top = `${top}%`;
     tip.style.setProperty('--tx', left < 16 ? '-12%' : left > 84 ? '-88%' : '-50%');
@@ -294,7 +302,7 @@ export function openEqualizer() {
       const card = cards.get(band.id);
       $('[data-gain]', card).textContent = dbLabel(band.gain);
       $('[data-freq]', card).textContent = hzLabel(band.freq);
-      $('[data-extra]', card).textContent = eq.BANDS[index].type === 'peaking' ? `Q ${band.q.toFixed(1)}` : 'Ancho fijo';
+      $('[data-extra]', card).textContent = eq.BANDS[index].type === 'peaking' ? `Q ${band.q.toFixed(1)}` : t('eq.fixedWidth');
       const fill = $('.eq-meter i', card);
       const size = (Math.abs(band.gain) / eq.GAIN_MAX) * 50;
       fill.style.width = `${size}%`;
@@ -307,7 +315,7 @@ export function openEqualizer() {
     qSlider.style.setProperty('--fill', `${((q - 0.1) / 9.9) * 100}%`);
 
     const mono = eq.isMono();
-    modeValue.textContent = mono ? 'Mono' : 'Estéreo';
+    modeValue.textContent = t(mono ? 'eq.mono' : 'eq.stereo');
     for (const [channel, button] of Object.entries(channelButtons)) {
       const active = channel === 'mono' ? mono : !mono;
       button.classList.toggle('active', active);
@@ -317,7 +325,7 @@ export function openEqualizer() {
     const on = eq.isEnabled();
     toggle.checked = on;
     body.dataset.state = on ? 'on' : 'off';
-    status.textContent = on ? 'Activado' : 'Desactivado';
+    status.textContent = t(on ? 'eq.statusOn' : 'eq.statusOff');
     markActive();
     syncFocus();
   };
@@ -424,7 +432,7 @@ export function openEqualizer() {
       if (toMono !== eq.isMono()) {
         eq.setMono(toMono);
         paint();
-        alertEq(toMono ? 'Audio mezclado a mono' : 'Audio en estéreo', 'success');
+        alertEq(t(toMono ? 'eq.monoAlert' : 'eq.stereoAlert'), 'success');
       }
       return;
     }
@@ -434,7 +442,7 @@ export function openEqualizer() {
       if (preset) {
         eq.applyPreset(preset);
         paint();
-        alertEq(`Preset «${preset.name}» aplicado`, 'success');
+        alertEq(t('eq.presetApplied', { name: presetName(preset.kind, preset.name) }), 'success');
       }
       return;
     }
@@ -447,40 +455,51 @@ export function openEqualizer() {
       const active = eq.activePresetName();
       const isUser = eq.userPresets().some((preset) => preset.name === active);
       const name = await askText({
-        title: 'Guardar preset',
-        label: 'Nombre',
+        title: t('eq.saveTitle'),
+        label: t('act.name'),
         value: isUser ? active : '',
-        placeholder: 'Mi ecualización',
-        confirmText: 'Guardar',
+        placeholder: t('eq.savePlaceholder'),
+        confirmText: t('act.save'),
       });
       if (name === null) return;
       if (eq.FACTORY_PRESETS.some((preset) => preset.name.toLowerCase() === name.toLowerCase())) {
-        alertEq('Ya hay un preset incluido con ese nombre', 'error');
+        alertEq(t('eq.nameTaken'), 'error');
         return;
       }
       eq.savePreset(name);
       renderUserChips();
       paint();
-      alertEq(`Preset «${name}» guardado`, 'success');
+      alertEq(t('eq.presetSaved', { name }), 'success');
       return;
     }
     const remove = event.target.closest('[data-delete]');
     if (remove && !remove.disabled) {
       const name = eq.activePresetName();
       const confirmed = await confirmDialog({
-        title: 'Eliminar preset',
-        message: `¿Eliminar el preset «${name}»?`,
-        confirmText: 'Eliminar',
+        title: t('eq.deleteTitle'),
+        message: t('eq.deleteMessage', { name }),
+        confirmText: t('act.delete'),
         danger: true,
       });
       if (confirmed && eq.deletePreset(name)) {
         renderUserChips();
         paint();
-        alertEq('Preset eliminado', 'success');
+        alertEq(t('eq.presetDeleted'), 'success');
       }
     }
   });
 
-  modal({ title: 'Ecualizador', content: body, className: 'eq-modal' });
+  let off = () => {};
+  const dialog = modal({
+    title: t('eq.title'),
+    content: body,
+    className: 'eq-modal',
+    onClose: () => off(),
+  });
+  off = on('language', () => {
+    off();
+    dialog.close();
+    openEqualizer();
+  });
   paint();
 }
