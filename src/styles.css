@@ -1052,8 +1052,26 @@ h1 {
   font-weight: inherit;
 }
 
-.th:last-of-type {
-  justify-self: end;
+/* La columna de duración se alinea igual en la cabecera y en las filas.
+   :last-of-type no sirve aquí: en las vistas no ordenables el último hermano
+   es .c-act, por lo que el reloj quedaba a la izquierda de los tiempos. */
+.tl-head > .th.c-dur {
+  position: relative;
+  justify-self: stretch;
+  justify-content: flex-end;
+  padding-right: 9px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* La flecha va justo a la derecha del reloj, con el mismo gap de 4px que
+   tienen las flechas de Título/Álbum (.th). En absoluto no desplaza el icono. */
+.tl-head > .th.c-dur .arrow {
+  position: absolute;
+  right: 9px;
+  width: auto;
+  text-align: left;
+  transform: translateX(calc(100% + 4px));
 }
 
 button.th:hover,

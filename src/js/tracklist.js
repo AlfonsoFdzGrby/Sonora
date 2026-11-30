@@ -19,12 +19,13 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
   const showCover = columns.cover !== false;
   root.classList.toggle('no-album', !showAlbum);
 
-  const sortHeader = (key, label) => {
+  const sortHeader = (key, label, className = '') => {
     const active = state.sort.key === key;
     const arrow = active ? (state.sort.dir > 0 ? '↑' : '↓') : '';
+    const cls = `th${className ? ` ${className}` : ''}${active ? ' active' : ''}`;
     return sortable
-      ? `<button class="th${active ? ' active' : ''}" data-sort="${key}">${label}<span class="arrow">${arrow}</span></button>`
-      : `<span class="th">${label}</span>`;
+      ? `<button class="${cls}" data-sort="${key}">${label}<span class="arrow">${arrow}</span></button>`
+      : `<span class="${cls}">${label}</span>`;
   };
 
   root.innerHTML = `
@@ -32,7 +33,7 @@ export function trackList({ tracks, scroller, columns = {}, playlist = null, sor
       <span class="c-num">${showIndex ? '<span class="th-num">#</span>' : ''}<button class="icon-btn sm tl-pick" data-select-all title="Seleccionar todas" aria-label="Seleccionar todas">${icon('square', 16)}</button></span>
       ${sortHeader('title', 'Título')}
       ${showAlbum ? sortHeader('album', 'Álbum') : ''}
-      ${sortHeader('duration', icon('clock', 14))}
+      ${sortHeader('duration', icon('clock', 14), 'c-dur')}
       <span class="c-act"></span>
     </div>
     <div class="tl-body"><div class="tl-spacer"></div><div class="tl-rows"></div></div>`;
